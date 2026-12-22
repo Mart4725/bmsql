@@ -1,0 +1,14 @@
+# Installed dependencies
+node_modules/
+
+# Local environment settings
+.env
+.env.*
+!.env.example
+
+# Runtime uploads
+/uploads/
+
+# Logs and OS metadata
+*.log
+.DS_Store
