@@ -1,0 +1,404 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Historial clínico | e-Salud Cardiovascular</title>
+
+    <link rel="stylesheet" href="/style.css">
+
+    <style>
+        body {
+            margin: 0;
+            padding: 30px;
+            background: #f5f7fa;
+            color: #263445;
+            font-family: Arial, sans-serif;
+        }
+
+        main {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        .tarjeta {
+            background: white;
+            padding: 24px;
+            margin: 20px 0;
+            border-radius: 15px;
+            box-shadow: 0 3px 10px rgba(0,0,0,.08);
+        }
+
+        h1, h2 {
+            color: #0d6efd;
+        }
+
+        .perfil {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+
+        .foto {
+            width: 115px;
+            height: 115px;
+            object-fit: cover;
+            border-radius: 50%;
+            background: #e5eaf1;
+        }
+
+        .datos {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+        }
+
+        .dato {
+            background: #f5f8fc;
+            padding: 16px;
+            border-radius: 10px;
+        }
+
+        .dato strong {
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e4e9f0;
+        }
+
+        th {
+            background: #edf4ff;
+        }
+
+        .tabla {
+            overflow-x: auto;
+        }
+
+        input, textarea, button {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 11px;
+            margin: 6px 0 14px;
+            border-radius: 8px;
+            border: 1px solid #d5dce5;
+        }
+
+        button {
+            background: #0d6efd;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        a {
+            color: #0d6efd;
+        }
+
+        #mensaje {
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+
+<body>
+<main>
+
+    <a href="/pacientes.html">← Volver a la lista de pacientes</a>
+
+    <h1>Historial clínico individual</h1>
+
+    <p id="mensaje" role="status">Cargando información...</p>
+
+    <section class="tarjeta">
+        <div class="perfil">
+            <img id="foto" class="foto"
+                 src="/avatar-predeterminado.svg"
+                 alt="Foto del paciente">
+
+            <div>
+                <h2 id="nombre">Paciente</h2>
+                <p id="edad"></p>
+                <p id="fecha"></p>
+            </div>
+        </div>
+    </section>
+
+    <section class="tarjeta">
+        <h2>Últimas mediciones</h2>
+
+        <div class="datos">
+            <div class="dato">
+                <strong>Peso</strong>
+                <span id="peso">—</span>
+            </div>
+
+            <div class="dato">
+                <strong>Estatura</strong>
+                <span id="estatura">—</span>
+            </div>
+        </div>
+    </section>
+
+    <section class="tarjeta">
+        <h2>Agregar una medición</h2>
+
+        <form id="formMedicion">
+            <label for="nuevoPeso">Peso (kg)</label>
+            <input id="nuevoPeso" name="peso"
+                   type="number" min="0.01" max="500"
+                   step="0.01" required>
+
+            <label for="nuevaEstatura">Estatura (m)</label>
+            <input id="nuevaEstatura" name="estatura"
+                   type="number" min="0.01" max="2.8"
+                   step="0.01" required>
+
+            <label for="observaciones">Observaciones</label>
+            <textarea id="observaciones" name="observaciones"
+                      rows="3" maxlength="2000"></textarea>
+
+            <button type="submit">Guardar medición</button>
+        </form>
+    </section>
+
+    <section class="tarjeta">
+        <h2>Historial de mediciones</h2>
+
+        <div class="tabla">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Peso (kg)</th>
+                        <th>Estatura (m)</th>
+                        <th>Observaciones</th>
+                    </tr>
+                </thead>
+
+                <tbody id="listaMediciones"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="tarjeta">
+        <h2>Señales electrocardiográficas (ECG)</h2>
+
+        <form id="formECG">
+            <label for="archivo_ecg">Seleccionar archivo ECG</label>
+            <input id="archivo_ecg" name="archivo_ecg"
+                   type="file" accept=".csv,.txt,.json" required>
+
+            <label for="descripcionECG">Descripción del registro</label>
+            <input id="descripcionECG" name="descripcion"
+                   maxlength="255">
+
+            <button type="submit">Registrar señal ECG</button>
+        </form>
+
+        <h3>Registros disponibles</h3>
+        <ul id="listaECG"></ul>
+    </section>
+
+</main>
+
+<script>
+    const parametros = new URLSearchParams(window.location.search);
+    const pacienteId = parametros.get("id");
+
+    const mensaje = document.getElementById("mensaje");
+
+    if (!/^[1-9]\d*$/.test(pacienteId || "")) {
+        mensaje.textContent = "No se indicó un ID de paciente válido.";
+        document.getElementById("formMedicion").hidden = true;
+        document.getElementById("formECG").hidden = true;
+    }
+
+    function agregarCelda(fila, texto) {
+        const celda = document.createElement("td");
+        celda.textContent = texto ?? "—";
+        fila.appendChild(celda);
+    }
+
+    function fechaLegible(valor) {
+        if (!valor) return "—";
+
+        const fecha = new Date(valor);
+
+        if (Number.isNaN(fecha.getTime())) {
+            return valor;
+        }
+
+        return fecha.toLocaleString("es-MX");
+    }
+
+    async function cargarHistorial() {
+        if (!/^[1-9]\d*$/.test(pacienteId || "")) return;
+
+        const respuesta = await fetch(
+            "/api/pacientes/" + encodeURIComponent(pacienteId)
+        );
+
+        if (respuesta.status === 401) {
+            window.location.href = "/";
+            return;
+        }
+
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok) {
+            throw new Error(datos.error || "No se pudo cargar el historial.");
+        }
+
+        const p = datos.paciente;
+
+        document.getElementById("nombre").textContent = p.nombre;
+        document.getElementById("edad").textContent = p.edad + " años";
+        document.getElementById("fecha").textContent =
+            "Fecha de nacimiento: " + p.fecha_nacimiento;
+
+        if (p.foto_perfil) {
+            document.getElementById("foto").src =
+                "/api/pacientes/" + p.id + "/foto";
+        }
+
+        const ultima = datos.historial[0];
+
+        document.getElementById("peso").textContent =
+            ultima ? ultima.peso + " kg" : "Sin mediciones";
+
+        document.getElementById("estatura").textContent =
+            ultima ? ultima.estatura + " m" : "Sin mediciones";
+
+        const tabla = document.getElementById("listaMediciones");
+        tabla.replaceChildren();
+
+        if (datos.historial.length === 0) {
+            const fila = document.createElement("tr");
+            const celda = document.createElement("td");
+            celda.colSpan = 4;
+            celda.textContent = "No hay mediciones registradas.";
+            fila.appendChild(celda);
+            tabla.appendChild(fila);
+        }
+
+        datos.historial.forEach(m => {
+            const fila = document.createElement("tr");
+            agregarCelda(fila, fechaLegible(m.fecha_registro));
+            agregarCelda(fila, m.peso);
+            agregarCelda(fila, m.estatura);
+            agregarCelda(fila, m.observaciones || "—");
+            tabla.appendChild(fila);
+        });
+
+        const listaECG = document.getElementById("listaECG");
+        listaECG.replaceChildren();
+
+        if (datos.senalesECG.length === 0) {
+            const item = document.createElement("li");
+            item.textContent = "No hay señales ECG registradas.";
+            listaECG.appendChild(item);
+        }
+
+        datos.senalesECG.forEach(ecg => {
+            const item = document.createElement("li");
+            const enlace = document.createElement("a");
+
+            enlace.href = "/api/ecg/" + ecg.id + "/archivo";
+            enlace.textContent =
+                (ecg.descripcion || "Señal ECG") +
+                " — " + fechaLegible(ecg.fecha_registro);
+
+            item.appendChild(enlace);
+            listaECG.appendChild(item);
+        });
+
+        mensaje.textContent = "";
+    }
+
+    document.getElementById("formMedicion")
+        .addEventListener("submit", async evento => {
+            evento.preventDefault();
+            mensaje.textContent = "Guardando medición...";
+
+            try {
+                const formulario = new FormData(evento.target);
+
+                const respuesta = await fetch(
+                    "/api/pacientes/" +
+                    encodeURIComponent(pacienteId) + "/mediciones",
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify(
+                            Object.fromEntries(formulario.entries())
+                        )
+                    }
+                );
+
+                const resultado = await respuesta.json();
+
+                if (!respuesta.ok) {
+                    throw new Error(resultado.error);
+                }
+
+                evento.target.reset();
+                await cargarHistorial();
+                mensaje.textContent = resultado.mensaje;
+
+            } catch (error) {
+                mensaje.textContent = error.message;
+            }
+        });
+
+    document.getElementById("formECG")
+        .addEventListener("submit", async evento => {
+            evento.preventDefault();
+            mensaje.textContent = "Guardando señal ECG...";
+
+            try {
+                const formulario = new FormData(evento.target);
+
+                const respuesta = await fetch(
+                    "/api/pacientes/" +
+                    encodeURIComponent(pacienteId) + "/ecg",
+                    {
+                        method: "POST",
+                        body: formulario
+                    }
+                );
+
+                const resultado = await respuesta.json();
+
+                if (!respuesta.ok) {
+                    throw new Error(resultado.error);
+                }
+
+                evento.target.reset();
+                await cargarHistorial();
+                mensaje.textContent = resultado.mensaje;
+
+            } catch (error) {
+                mensaje.textContent = error.message;
+            }
+        });
+
+    cargarHistorial().catch(error => {
+        mensaje.textContent = error.message;
+    });
+</script>
+</body>
+</html>

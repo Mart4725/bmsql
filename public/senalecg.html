@@ -1,0 +1,1771 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Señales ECG | e-Salud Cardiovascular</title>
+
+    <link rel="stylesheet" href="/style.css">
+
+    <style>
+        body {
+            margin: 0;
+            padding: 30px;
+            background: #f5f7fa;
+            color: #263445;
+            font-family: Arial, sans-serif;
+        }
+
+        main {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        .tarjeta {
+            background: white;
+            padding: 24px;
+            margin: 20px 0;
+            border-radius: 15px;
+            box-shadow: 0 3px 10px rgba(0,0,0,.08);
+        }
+
+        h1, h2 {
+            color: #0d6efd;
+        }
+
+        .datos {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+        }
+
+        .dato {
+            background: #f5f8fc;
+            padding: 16px;
+            border-radius: 10px;
+        }
+
+        .dato strong {
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        label {
+            display: block;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+
+        input, textarea, button {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 11px;
+            margin: 6px 0 14px;
+            border-radius: 8px;
+            border: 1px solid #d5dce5;
+            font: inherit;
+        }
+
+        button {
+            background: #0d6efd;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0b5ed7;
+        }
+
+        button:disabled {
+            background: #8aaee0;
+            cursor: not-allowed;
+        }
+
+        a {
+            color: #0d6efd;
+        }
+
+        .tabla {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e4e9f0;
+        }
+
+        th {
+            background: #edf4ff;
+        }
+
+        #mensaje {
+            white-space: pre-wrap;
+        }
+
+        .ayuda {
+            color: #5c6878;
+            font-size: 14px;
+        }
+
+        .zona-archivo {
+            background: #f5f8fc;
+            border: 2px dashed #b8c9df;
+            padding: 18px;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+
+        .informacion-archivo {
+            background: #edf4ff;
+            padding: 14px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        #nombreArchivo {
+            color: #0d6efd;
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+
+/* ========================================
+   VISUALIZACIÓN DE SEÑALES ECG
+======================================== */
+
+        #visualizacionECG[hidden] {
+            display: none;
+        }     
+
+        .grafica-canal {
+            background: #fff;
+            border: 1px solid #e4e9f0;
+            border-radius: 12px;
+            padding: 18px;
+            margin-top: 20px;
+        }
+
+        .contenedor-grafica {
+            position: relative;
+            height: 320px;
+            width: 100%;
+        }
+
+        .btn-visualizar {
+            width: auto;
+            min-width: 120px;
+            margin: 0;
+            padding: 9px 14px;
+        }
+
+        .info-ecg {
+           background: #edf4ff;
+           border-radius: 8px;
+           padding: 14px;
+           line-height: 1.7;
+           margin-top: 15px;
+        }
+
+
+        @media (max-width: 600px) {
+            body {
+                padding: 15px;
+            }
+
+            .tarjeta {
+                padding: 16px;
+            }
+        }
+        
+        
+        /* Controles del visor ECG */
+
+        .controles-ecg {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            padding: 14px;
+            margin-top: 15px;
+            background: #f5f8fc;
+            border-radius: 10px;
+        }
+
+        .controles-ecg button {
+            width: auto;
+            margin: 0;
+            padding: 9px 16px;
+            min-width: 90px;
+        }
+
+        .controles-ecg .btn-secundario {
+            background: #49566a;
+        }
+
+        .controles-ecg .btn-secundario:hover {
+            background: #344054;
+        }
+
+        .estado-visor {
+            font-size: 13px;
+            color: #536273;
+            margin-left: auto;
+        }
+
+        .grafica-canal h3 {
+            color: #174a7e;
+            font-size: 17px;
+        }
+
+        .contenedor-grafica {
+            position: relative;
+            height: 300px;
+            width: 100%;
+            cursor: grab;
+            touch-action: pan-y;
+        }
+
+        .contenedor-grafica:active {
+            cursor: grabbing;
+        }
+
+        .contenedor-grafica canvas {
+            user-select: none;
+        }
+
+        @media (max-width: 600px) {
+            .controles-ecg button {
+                flex: 1 1 40%;
+            }
+
+            .estado-visor {
+                width: 100%;
+                margin-left: 0;
+            }
+
+            .contenedor-grafica {
+                height: 250px;
+            }
+        }
+
+
+    
+/* BOTÓN PARA ELIMINAR SEÑALES ECG */
+
+.btn-eliminar {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    margin: 0 0 0 8px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #dc3545;
+    color: white;
+
+    border: none;
+    border-radius: 8px;
+
+    font-size: 19px;
+    cursor: pointer;
+}
+
+.btn-eliminar:hover {
+    background: #bb2d3b;
+}
+
+.btn-eliminar:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+    </style>
+</head>
+
+<body>
+<main>
+
+    <a href="/pacientes.html">
+        ← Volver a la lista de pacientes
+    </a>
+
+    <h1>Señales electrocardiográficas (ECG)</h1>
+
+    <p id="mensaje" role="status" aria-live="polite">
+        Cargando información...
+    </p>
+
+    <!-- INFORMACIÓN DEL PACIENTE -->
+    <section class="tarjeta">
+
+        <h2>Información del paciente</h2>
+
+        <div class="datos">
+
+            <div class="dato">
+                <strong>Nombre</strong>
+                <span id="nombrePaciente">Cargando...</span>
+            </div>
+
+            <div class="dato">
+                <strong>ID del paciente</strong>
+                <span id="idPaciente">—</span>
+            </div>
+
+            <div class="dato">
+                <strong>Total de señales ECG</strong>
+                <span id="totalSenales">0</span>
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- FORMULARIO PARA REGISTRAR ECG -->
+    
+<section class="tarjeta" id="tarjetaFormulario">
+
+    <h2>Registrar una señal ECG</h2>
+
+    <p class="ayuda">
+        Selecciona el encabezado .hea y el archivo de datos .dat
+        correspondientes a la misma señal electrocardiográfica.
+    </p>
+
+    <form id="formECG" enctype="multipart/form-data">
+
+        <label for="archivo_ecg">
+            Archivo de encabezado (.hea)
+        </label>
+
+        <div class="zona-archivo">
+
+            <input
+                type="file"
+                id="archivo_ecg"
+                name="archivo_ecg"
+                accept=".hea"
+                required
+            >
+
+            <p class="ayuda">Formato permitido: .hea</p>
+
+            <p id="nombreArchivo">
+                No se ha seleccionado ningún archivo.
+            </p>
+
+        </div>
+
+        <label for="archivo_datos">
+            Archivo de datos (.dat)
+        </label>
+
+        <div class="zona-archivo">
+
+            <input
+                type="file"
+                id="archivo_datos"
+                name="archivo_datos"
+                accept=".dat"
+                required
+            >
+
+            <p class="ayuda">Formato permitido: .dat</p>
+
+            <p id="nombreDatos">
+                No se ha seleccionado ningún archivo.
+            </p>
+
+        </div>
+
+        <div class="informacion-archivo">
+
+            <strong>Importante:</strong>
+
+            Ambos archivos deben pertenecer al mismo registro ECG.
+            El nombre del archivo .dat debe coincidir con el que
+            indica el encabezado .hea.
+
+        </div>
+
+        <label for="descripcion">
+            Descripción del registro
+        </label>
+
+        <textarea
+            id="descripcion"
+            name="descripcion"
+            rows="3"
+            maxlength="255"
+            placeholder="Ej. Registro ECG durante consulta"
+        ></textarea>
+
+        <button type="submit" id="btnGuardar">
+            Guardar señal ECG
+        </button>
+
+    </form>
+
+</section>
+
+
+    <!-- HISTORIAL DE SEÑALES ECG -->
+    <section class="tarjeta">
+
+        <h2>Historial de señales ECG</h2>
+
+        <div class="tabla">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Descripción</th>
+                        <th>Archivo</th>
+                        <th>Fecha de registro</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+
+                <tbody id="listaECG">
+
+                    <tr>
+                        <td colspan="5">
+                            Cargando señales ECG...
+                        </td>
+                    </tr>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+<!-- ========================================
+     VISUALIZACIÓN DEL ELECTROCARDIOGRAMA
+======================================== -->
+
+<section class="tarjeta" id="visualizacionECG" hidden>
+
+    <h2>Visualización del electrocardiograma</h2>
+
+    <p id="informacionECG" class="info-ecg"></p>
+
+    <div id="graficasECG"></div>
+
+</section>
+
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+<script src="/socket.io/socket.io.js"></script>
+
+<script>
+
+    // =========================================
+    // OBTENER ID DEL PACIENTE
+    // =========================================
+
+    
+const parametros = new URLSearchParams(
+    window.location.search
+);
+
+const pacienteId = parametros.get("id");
+
+const mensaje = document.getElementById("mensaje");
+const formulario = document.getElementById("formECG");
+const tablaECG = document.getElementById("listaECG");
+
+const inputArchivo = document.getElementById("archivo_ecg");
+const inputDatos = document.getElementById("archivo_datos");
+
+const btnGuardar = document.getElementById("btnGuardar");
+
+// ========================================
+// CONEXIÓN WEBSOCKET
+// ========================================
+
+const socket = io();
+
+socket.on("connect", () => {
+
+    console.log("Conexión WebSocket establecida.");
+
+});
+
+socket.on("connect_error", (error) => {
+
+    console.error("Error de conexión WebSocket:", error);
+
+});
+
+// ========================================
+// VARIABLES DE LAS GRÁFICAS ECG
+// ========================================
+
+let graficasECG = [];
+
+
+// ========================================
+// FILTROS DIGITALES ECG
+// ========================================
+
+// Filtro biquad.
+function aplicarBiquad(datos, coeficientes) {
+
+    const { b0, b1, b2, a1, a2 } = coeficientes;
+
+    let x1 = 0;
+    let x2 = 0;
+    let y1 = 0;
+    let y2 = 0;
+
+    return datos.map(x0 => {
+
+        const y0 =
+            b0 * x0 +
+            b1 * x1 +
+            b2 * x2 -
+            a1 * y1 -
+            a2 * y2;
+
+        x2 = x1;
+        x1 = x0;
+        y2 = y1;
+        y1 = y0;
+
+        return y0;
+    });
+}
+
+// Obtener coeficientes de filtro.
+function obtenerCoeficientes(tipo, frecuencia, corte, Q) {
+
+    const w0 = 2 * Math.PI * corte / frecuencia;
+    const cos = Math.cos(w0);
+    const sin = Math.sin(w0);
+    const alpha = sin / (2 * Q);
+
+    let b0, b1, b2, a0, a1, a2;
+
+    if (tipo === "highpass") {
+
+        b0 = (1 + cos) / 2;
+        b1 = -(1 + cos);
+        b2 = (1 + cos) / 2;
+
+    } else if (tipo === "lowpass") {
+
+        b0 = (1 - cos) / 2;
+        b1 = 1 - cos;
+        b2 = (1 - cos) / 2;
+
+    } else if (tipo === "notch") {
+
+        b0 = 1;
+        b1 = -2 * cos;
+        b2 = 1;
+
+    }
+
+    a0 = 1 + alpha;
+    a1 = -2 * cos;
+    a2 = 1 - alpha;
+
+    return {
+        b0: b0 / a0,
+        b1: b1 / a0,
+        b2: b2 / a0,
+        a1: a1 / a0,
+        a2: a2 / a0
+    };
+}
+
+// Aplicar filtrado hacia adelante y hacia atrás
+// para reducir el desfase de la señal.
+function filtrarSinDesfase(datos, coeficientes) {
+
+    const haciaAdelante =
+        aplicarBiquad(datos, coeficientes);
+
+    const invertidos = haciaAdelante.slice().reverse();
+
+    const haciaAtras =
+        aplicarBiquad(invertidos, coeficientes);
+
+    return haciaAtras.reverse();
+}
+
+// Procesamiento de señal ECG.
+function limpiarECG(datos, frecuencia) {
+
+    let resultado = datos.slice();
+
+    // Pasa altas: 0.5 Hz.
+    resultado = filtrarSinDesfase(
+        resultado,
+        obtenerCoeficientes(
+            "highpass", frecuencia, 0.5, Math.SQRT1_2
+        )
+    );
+
+    // Pasa bajas: 40 Hz.
+    resultado = filtrarSinDesfase(
+        resultado,
+        obtenerCoeficientes(
+            "lowpass", frecuencia, 40, Math.SQRT1_2
+        )
+    );
+
+    // Notch: interferencia de 60 Hz.
+    resultado = filtrarSinDesfase(
+        resultado,
+        obtenerCoeficientes(
+            "notch", frecuencia, 60, 30
+        )
+    );
+
+    return resultado;
+}
+
+// ========================================
+// VISOR ECG DE DOS DERIVACIONES
+// MLII Y V5
+// ========================================
+
+let visorECG = {
+    id: null,
+    inicio: 0,
+    fin: 10,
+    inicioSegmento: 0,
+    finSegmento: 10,
+    frecuencia: 360,
+    duracionTotal: 0,
+    cargando: false
+};
+
+// ========================================
+// APLICAR ESCALA DE TIEMPO A AMBAS GRÁFICAS
+// ========================================
+
+function actualizarVentanaECG(inicio, fin) {
+
+    visorECG.inicio = inicio;
+    visorECG.fin = fin;
+
+    graficasECG.forEach(grafica => {
+
+        grafica.options.scales.x.min = inicio;
+        grafica.options.scales.x.max = fin;
+
+        grafica.update("none");
+
+    });
+
+    const estado = document.getElementById("estadoVisor");
+
+    if (estado) {
+        estado.textContent =
+            "Visualizando: " +
+            inicio.toFixed(2) + " - " +
+            fin.toFixed(2) + " segundos";
+    }
+}
+
+
+// ========================================
+// ZOOM
+// ========================================
+
+function zoomECG(factor) {
+
+    const anchoActual = visorECG.fin - visorECG.inicio;
+
+    const nuevoAncho = Math.max(
+        0.25,
+        Math.min(10, anchoActual * factor)
+    );
+
+    const centro =
+        (visorECG.inicio + visorECG.fin) / 2;
+
+    let inicio = centro - nuevoAncho / 2;
+    let fin = centro + nuevoAncho / 2;
+
+    if (inicio < visorECG.inicioSegmento) {
+        inicio = visorECG.inicioSegmento;
+        fin = inicio + nuevoAncho;
+    }
+
+    if (fin > visorECG.finSegmento) {
+        fin = visorECG.finSegmento;
+        inicio = fin - nuevoAncho;
+    }
+
+    actualizarVentanaECG(inicio, fin);
+}
+
+// ========================================
+// RESTABLECER ZOOM
+// ========================================
+
+function reiniciarZoomECG() {
+
+    if (!visorECG.id || visorECG.cargando) return;
+
+    // Si estamos en otro intervalo, solicitar nuevamente
+    // los datos desde el segundo cero mediante WebSocket.
+
+    if (visorECG.inicioSegmento > 0.0001) {
+
+        cargarSegmentoECG(visorECG.id, 0);
+
+        return;
+    }
+
+    // Si ya estamos en el primer intervalo,
+    // restablecer directamente los ejes de ambas gráficas.
+
+    const fin = Math.min(10, visorECG.duracionTotal);
+
+    actualizarVentanaECG(0, fin);
+
+}
+
+// ========================================
+// DESPLAZAMIENTO CON EL MOUSE
+// ========================================
+
+function activarMovimientoECG(canvas, grafica) {
+
+    let arrastrando = false;
+    let posicionInicial = 0;
+    let inicioOriginal = 0;
+    let finOriginal = 0;
+
+    canvas.addEventListener("pointerdown", evento => {
+
+        if (evento.pointerType === "touch") return;
+
+        arrastrando = true;
+
+        posicionInicial = evento.clientX;
+
+        inicioOriginal = visorECG.inicio;
+        finOriginal = visorECG.fin;
+
+        canvas.setPointerCapture(evento.pointerId);
+
+    });
+
+    canvas.addEventListener("pointermove", evento => {
+
+        if (!arrastrando) return;
+
+        const anchoGrafica =
+            grafica.chartArea.right -
+            grafica.chartArea.left;
+
+        if (anchoGrafica <= 0) return;
+
+        const anchoTiempo =
+            finOriginal - inicioOriginal;
+
+        const desplazamiento =
+            (posicionInicial - evento.clientX) /
+            anchoGrafica *
+            anchoTiempo;
+
+        let nuevoInicio =
+            inicioOriginal + desplazamiento;
+
+        let nuevoFin =
+            finOriginal + desplazamiento;
+
+        // Limitar el movimiento al segmento cargado.
+
+        if (nuevoInicio < visorECG.inicioSegmento) {
+
+            nuevoInicio = visorECG.inicioSegmento;
+
+            nuevoFin =
+                nuevoInicio + anchoTiempo;
+        }
+
+        if (nuevoFin > visorECG.finSegmento) {
+
+            nuevoFin = visorECG.finSegmento;
+
+            nuevoInicio =
+                nuevoFin - anchoTiempo;
+        }
+
+        actualizarVentanaECG(
+            nuevoInicio,
+            nuevoFin
+        );
+
+    });
+
+    function detenerMovimiento() {
+        arrastrando = false;
+    }
+
+    canvas.addEventListener(
+        "pointerup",
+        detenerMovimiento
+    );
+
+    canvas.addEventListener(
+        "pointercancel",
+        detenerMovimiento
+    );
+
+    canvas.addEventListener(
+        "lostpointercapture",
+        detenerMovimiento
+    );
+
+}
+
+
+// ========================================
+// ZOOM CON RUEDA DEL MOUSE
+// ========================================
+
+function activarZoomRueda(canvas, grafica) {
+
+    canvas.addEventListener("wheel", evento => {
+
+        evento.preventDefault();
+
+        const rect = canvas.getBoundingClientRect();
+
+        const posicionX =
+            evento.clientX - rect.left;
+
+        const punto =
+            grafica.scales.x.getValueForPixel(posicionX);
+
+        const anchoActual =
+            visorECG.fin - visorECG.inicio;
+
+        const factor =
+            evento.deltaY < 0 ? 0.8 : 1.25;
+
+        const nuevoAncho = Math.max(
+            0.25,
+            Math.min(10, anchoActual * factor)
+        );
+
+        const proporcion =
+            (punto - visorECG.inicio) / anchoActual;
+
+        let inicio =
+            punto - nuevoAncho * proporcion;
+
+        let fin =
+            inicio + nuevoAncho;
+
+        if (inicio < visorECG.inicioSegmento) {
+
+            inicio = visorECG.inicioSegmento;
+            fin = inicio + nuevoAncho;
+
+        }
+
+        if (fin > visorECG.finSegmento) {
+
+            fin = visorECG.finSegmento;
+            inicio = fin - nuevoAncho;
+
+        }
+
+        actualizarVentanaECG(inicio, fin);
+
+    }, { passive: false });
+
+}
+
+
+// ========================================
+// CARGAR OTRO SEGMENTO DEL ECG
+// ========================================
+
+async function cambiarSegmentoECG(direccion) {
+
+    if (visorECG.cargando || !visorECG.id) return;
+
+    const nuevoInicio = Math.max(
+        0,
+        Math.min(
+            visorECG.duracionTotal - 1 / visorECG.frecuencia,
+            visorECG.inicioSegmento + direccion * 10
+        )
+    );
+
+    await cargarSegmentoECG(
+        visorECG.id,
+        nuevoInicio
+    );
+
+}
+
+// ========================================
+// CARGAR Y ACTUALIZAR ECG CON WEBSOCKETS
+// ========================================
+
+async function cargarSegmentoECG(id, inicioSolicitado = 0) {
+
+    const seccion =
+        document.getElementById("visualizacionECG");
+
+    const contenedor =
+        document.getElementById("graficasECG");
+
+    const informacion =
+        document.getElementById("informacionECG");
+
+    if (visorECG.cargando) return;
+
+    visorECG.cargando = true;
+
+    try {
+
+        mensaje.textContent = "Actualizando señal ECG...";
+
+        // ========================================
+        // SOLICITAR SEGMENTO MEDIANTE WEBSOCKET
+        // ========================================
+
+        const respuesta = await new Promise((resolve, reject) => {
+
+            socket.timeout(15000).emit(
+                "ecg:solicitar-segmento",
+
+                {
+                    id: id,
+                    inicio: inicioSolicitado
+                },
+
+                (error, respuesta) => {
+
+                    if (error) {
+                        return reject(
+                            new Error("Tiempo de espera agotado al consultar el ECG.")
+                        );
+                    }
+
+                    if (!respuesta || !respuesta.ok) {
+                        return reject(
+                            new Error(
+                                respuesta?.error ||
+                                "No fue posible obtener el segmento ECG."
+                            )
+                        );
+                    }
+
+                    resolve(respuesta.resultado);
+                }
+            );
+
+        });
+
+        const resultado = respuesta;
+
+        // ========================================
+        // VALIDAR INFORMACIÓN
+        // ========================================
+
+        if (
+            !Array.isArray(resultado.canales) ||
+            resultado.canales.length < 2
+        ) {
+            throw new Error(
+                "El registro ECG no contiene dos canales."
+            );
+        }
+
+        if (
+            !Array.isArray(resultado.tiempo) ||
+            resultado.tiempo.length === 0
+        ) {
+            throw new Error(
+                "El segmento ECG no contiene muestras."
+            );
+        }
+
+        visorECG.id = id;
+
+        visorECG.frecuencia = resultado.frecuencia;
+
+        visorECG.duracionTotal =
+            resultado.duracionSegundos;
+
+        visorECG.inicioSegmento =
+            resultado.inicioVisualizado;
+
+        visorECG.finSegmento =
+            resultado.inicioVisualizado +
+            resultado.duracionVisualizada;
+
+        seccion.hidden = false;
+
+        // ========================================
+        // ACTUALIZAR INFORMACIÓN
+        // ========================================
+
+        informacion.textContent =
+            "Registro ID: " + resultado.id +
+            " | Frecuencia: " + resultado.frecuencia + " Hz" +
+            " | Muestras por canal: " + resultado.muestras +
+            " | Duración: " +
+            resultado.duracionSegundos.toFixed(2) + " segundos" +
+            " | Puntos mostrados por canal: " +
+            resultado.totalPuntos;
+
+        // ========================================
+        // CREAR GRÁFICAS SOLAMENTE LA PRIMERA VEZ
+        // ========================================
+
+        const primeraCarga = graficasECG.length === 0;
+
+        if (primeraCarga) {
+
+            contenedor.replaceChildren();
+
+            // Crear controles una sola vez.
+
+            const controles = document.createElement("div");
+
+            controles.className = "controles-ecg";
+
+            controles.innerHTML = `
+                <button type="button" id="zoomMenos">
+                    − Alejar
+                </button>
+
+                <button type="button" id="zoomMas">
+                    + Acercar
+                </button>
+
+                <button type="button" id="reiniciarZoom"
+                    class="btn-secundario">
+                    Restablecer
+                </button>
+
+                <button type="button" id="segmentoAnterior"
+                    class="btn-secundario">
+                    ← Anterior 10 s
+                </button>
+
+                <button type="button" id="segmentoSiguiente"
+                    class="btn-secundario">
+                    Siguiente 10 s →
+                </button>
+
+                <span id="estadoVisor" class="estado-visor"></span>
+            `;
+
+            contenedor.appendChild(controles);
+
+            // Eventos de los botones.
+
+            document.getElementById("zoomMas")
+                .addEventListener("click", () => zoomECG(0.5));
+
+            document.getElementById("zoomMenos")
+                .addEventListener("click", () => zoomECG(2));
+
+            document.getElementById("reiniciarZoom")
+                .addEventListener("click", reiniciarZoomECG);
+
+            document.getElementById("segmentoAnterior")
+                .addEventListener("click", () => {
+                    cambiarSegmentoECG(-1);
+                });
+
+            document.getElementById("segmentoSiguiente")
+                .addEventListener("click", () => {
+                    cambiarSegmentoECG(1);
+                });
+
+            // Crear las tarjetas de los dos canales.
+
+            resultado.canales.forEach((canal, indice) => {
+
+                const tarjeta = document.createElement("div");
+
+                tarjeta.className = "grafica-canal";
+
+                const titulo = document.createElement("h3");
+
+                titulo.textContent =
+                    "Canal " + (indice + 1) +
+                    ": " + canal.nombre + " (filtrada)";
+
+                tarjeta.appendChild(titulo);
+
+                const contenedorCanvas =
+                    document.createElement("div");
+
+                contenedorCanvas.className =
+                    "contenedor-grafica";
+
+                const canvas = document.createElement("canvas");
+
+                contenedorCanvas.appendChild(canvas);
+
+                tarjeta.appendChild(contenedorCanvas);
+
+                contenedor.appendChild(tarjeta);
+
+                // Crear gráfica Chart.js.
+
+                const grafica = new Chart(
+                    canvas.getContext("2d"),
+                    {
+                        type: "line",
+
+                        data: {
+                            datasets: [{
+                                label: canal.nombre + " (mV)",
+                                data: [],
+                                borderColor: "#168de2",
+                                borderWidth: 1,
+                                pointRadius: 0,
+                                pointHoverRadius: 3,
+                                tension: 0,
+                                fill: false
+                            }]
+                        },
+
+                        options: {
+
+                            responsive: true,
+
+                            maintainAspectRatio: false,
+
+                            animation: false,
+
+                            parsing: false,
+
+                            normalized: true,
+
+                            interaction: {
+                                intersect: false,
+                                mode: "nearest",
+                                axis: "x"
+                            },
+
+                            plugins: {
+
+                                legend: {
+                                    display: true
+                                },
+
+                                tooltip: {
+
+                                    enabled: true,
+
+                                    callbacks: {
+
+                                        title: function(items) {
+
+                                            if (!items.length) return "";
+
+                                            return "Tiempo: " +
+                                                items[0].parsed.x.toFixed(4) +
+                                                " s";
+                                        },
+
+                                        label: function(context) {
+
+                                            return "Amplitud: " +
+                                                context.parsed.y.toFixed(5) +
+                                                " mV";
+                                        }
+                                    }
+                                }
+                            },
+
+                            scales: {
+
+                                x: {
+
+                                    type: "linear",
+
+                                    min: visorECG.inicioSegmento,
+
+                                    max: visorECG.finSegmento,
+
+                                    title: {
+                                        display: true,
+                                        text: "Tiempo (segundos)"
+                                    },
+
+                                    ticks: {
+                                        maxTicksLimit: 12
+                                    }
+                                },
+
+                                y: {
+
+                                    title: {
+                                        display: true,
+                                        text: "Amplitud (mV)"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                );
+
+                graficasECG.push(grafica);
+
+                // Conservar zoom y desplazamiento con mouse.
+
+                activarMovimientoECG(canvas, grafica);
+
+                activarZoomRueda(canvas, grafica);
+
+            });
+
+        }
+
+        // ========================================
+        // ACTUALIZAR LOS DATOS DE LAS GRÁFICAS
+        // SIN DESTRUIRLAS
+        // ========================================
+
+        resultado.canales.forEach((canal, indice) => {
+
+            const grafica = graficasECG[indice];
+
+            // Aplicar filtro digital.
+
+            const datosFiltrados = limpiarECG(
+                canal.datos,
+                resultado.frecuencia
+            );
+
+            // Preparar nuevos puntos.
+
+            const puntos = resultado.tiempo.map(
+                (tiempo, posicion) => ({
+                    x: tiempo,
+                    y: datosFiltrados[posicion]
+                })
+            );
+
+            // Sustituir solamente los datos.
+
+            grafica.data.datasets[0].data = puntos;
+
+            grafica.data.datasets[0].label =
+                canal.nombre + " (mV)";
+
+            // Actualizar sin animación.
+
+            grafica.update("none");
+
+        });
+
+        // ========================================
+        // MOSTRAR LOS NUEVOS 10 SEGUNDOS
+        // ========================================
+
+        actualizarVentanaECG(
+            visorECG.inicioSegmento,
+            visorECG.finSegmento
+        );
+
+        // ========================================
+        // MENSAJE
+        // ========================================
+
+        mensaje.textContent =
+            "Señal ECG actualizada correctamente.";
+
+        // Desplazar la página solamente en la primera carga.
+
+        if (primeraCarga) {
+
+            seccion.scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+
+        }
+
+    } catch (error) {
+
+        console.error(
+            "Error al actualizar ECG:",
+            error
+        );
+
+        mensaje.textContent = error.message;
+
+    } finally {
+
+        visorECG.cargando = false;
+
+    }
+}
+
+
+
+// ========================================
+// FUNCIÓN PRINCIPAL DE VISUALIZACIÓN
+// ========================================
+
+async function visualizarECG(id) {
+
+    visorECG.id = id;
+
+    await cargarSegmentoECG(id, 0);
+
+}
+
+
+ // ========================================
+ // VALIDAR ID DEL PACIENTE
+ // ========================================
+
+function idValido(id) {
+    return /^[1-9]\d*$/.test(String(id || ""));
+}
+
+
+// ========================================
+// ELIMINAR UNA SEÑAL ECG
+// ========================================
+
+async function eliminarSenal(id) {
+
+    const confirmar = confirm(
+        "¿Estás segura de que deseas eliminar esta señal ECG?\n\n" +
+        "También se eliminarán sus archivos HEA y DAT.\n\n" +
+        "Esta acción no se puede deshacer."
+    );
+
+    if (!confirmar) {
+        return;
+    }
+
+    mensaje.textContent = "Eliminando señal ECG...";
+
+    try {
+
+        const respuesta = await fetch(
+            "/api/ecg/" + encodeURIComponent(id),
+            {
+                method: "DELETE"
+            }
+        );
+
+        if (respuesta.status === 401) {
+            window.location.href = "/";
+            return;
+        }
+
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok) {
+            throw new Error(
+                resultado.error || "No fue posible eliminar la señal."
+            );
+        }
+
+        // Ocultar la gráfica si estaba abierta.
+        graficasECG.forEach(grafica => grafica.destroy());
+        graficasECG = [];
+
+        document.getElementById("visualizacionECG").hidden = true;
+
+        document.getElementById("graficasECG").replaceChildren();
+
+        // Actualizar automáticamente el historial.
+        await cargarSenales();
+
+        mensaje.textContent =
+            resultado.mensaje ||
+            "Señal ECG eliminada correctamente.";
+
+    } catch (error) {
+
+        console.error("Error al eliminar ECG:", error);
+
+        mensaje.textContent = error.message;
+
+    }
+}
+
+
+// ========================================
+// MOSTRAR NOMBRES DE ARCHIVOS
+// ========================================
+
+inputArchivo.addEventListener("change", () => {
+
+    const archivo = inputArchivo.files[0];
+
+    document.getElementById("nombreArchivo").textContent =
+        archivo
+            ? "Archivo seleccionado: " + archivo.name
+            : "No se ha seleccionado ningún archivo.";
+});
+
+inputDatos.addEventListener("change", () => {
+
+    const archivo = inputDatos.files[0];
+
+    document.getElementById("nombreDatos").textContent =
+        archivo
+            ? "Archivo seleccionado: " + archivo.name
+            : "No se ha seleccionado ningún archivo.";
+});
+
+// ========================================
+// FORMATEAR FECHA
+// ========================================
+
+function fechaLegible(valor) {
+
+    if (!valor) return "—";
+
+    const fecha = new Date(valor);
+
+    return Number.isNaN(fecha.getTime())
+        ? String(valor)
+        : fecha.toLocaleString("es-MX");
+}
+
+// ========================================
+// CREAR CELDAS
+// ========================================
+
+function agregarCelda(fila, texto) {
+
+    const celda = document.createElement("td");
+
+    celda.textContent = texto ?? "—";
+
+    fila.appendChild(celda);
+
+    return celda;
+}
+
+// ========================================
+// TABLA SIN REGISTROS
+// ========================================
+
+function mostrarSinRegistros(texto) {
+
+    tablaECG.replaceChildren();
+
+    const fila = document.createElement("tr");
+    const celda = document.createElement("td");
+
+    celda.colSpan = 5;
+    celda.textContent = texto;
+
+    fila.appendChild(celda);
+    tablaECG.appendChild(fila);
+}
+
+// ========================================
+// CARGAR INFORMACIÓN DEL PACIENTE
+// ========================================
+
+async function cargarSenales() {
+
+    if (!idValido(pacienteId)) {
+
+        mensaje.textContent =
+            "El ID del paciente no es válido.";
+
+        document.getElementById(
+            "tarjetaFormulario"
+        ).hidden = true;
+
+        mostrarSinRegistros(
+            "No se puede consultar sin un ID válido."
+        );
+
+        return;
+    }
+
+    const respuesta = await fetch(
+        "/api/pacientes/" +
+        encodeURIComponent(pacienteId)
+    );
+
+    if (respuesta.status === 401) {
+        window.location.href = "/";
+        return;
+    }
+
+    const datos = await respuesta.json();
+
+    if (!respuesta.ok) {
+        throw new Error(
+            datos.error || "No fue posible cargar al paciente."
+        );
+    }
+
+    if (!datos.paciente) {
+        throw new Error("No se encontró el paciente.");
+    }
+
+    document.getElementById("idPaciente").textContent =
+        pacienteId;
+
+    document.getElementById("nombrePaciente").textContent =
+        datos.paciente.nombre || "Sin nombre";
+
+    const senales = Array.isArray(datos.senalesECG)
+        ? datos.senalesECG
+        : [];
+
+    document.getElementById("totalSenales").textContent =
+        senales.length;
+
+    tablaECG.replaceChildren();
+
+    if (senales.length === 0) {
+
+        mostrarSinRegistros(
+            "Este paciente no tiene señales ECG registradas."
+        );
+
+    } else {
+
+        senales.forEach(ecg => {
+
+            const fila = document.createElement("tr");
+
+            agregarCelda(fila, ecg.id);
+
+            agregarCelda(
+                fila,
+                ecg.descripcion || "Sin descripción"
+            );
+
+            agregarCelda(
+                fila,
+                ecg.archivo_ecg || "Archivo registrado"
+            );
+
+            agregarCelda(
+                fila,
+                fechaLegible(ecg.fecha_registro)
+            );
+
+            const celdaAccion =
+                document.createElement("td");
+
+            
+            const botonVisualizar = document.createElement("button");
+
+            botonVisualizar.type = "button";
+
+            botonVisualizar.className = "btn-visualizar";
+
+            botonVisualizar.textContent = "Visualizar ECG";
+
+            botonVisualizar.addEventListener("click", () => {
+                visualizarECG(ecg.id);
+            });
+
+            if (!ecg.archivo_dat) {
+
+                botonVisualizar.disabled = true;
+                botonVisualizar.textContent = "Sin archivo DAT";
+            }
+       
+// Agregar botón Visualizar ECG.
+celdaAccion.appendChild(botonVisualizar);
+
+// Crear botón Eliminar ECG.
+const botonEliminar = document.createElement("button");
+
+botonEliminar.type = "button";
+
+botonEliminar.className = "btn-eliminar";
+
+botonEliminar.textContent = "🗑️";
+
+botonEliminar.title = "Eliminar señal ECG";
+
+botonEliminar.setAttribute(
+    "aria-label",
+    "Eliminar señal ECG " + ecg.id
+);
+
+// Ejecutar eliminación.
+botonEliminar.addEventListener("click", () => {
+    eliminarSenal(ecg.id);
+});
+
+// Agregar botón a la tabla.
+celdaAccion.appendChild(botonEliminar);
+
+fila.appendChild(celdaAccion);
+
+
+            tablaECG.appendChild(fila);
+
+        });
+    }
+
+    mensaje.textContent = "";
+}
+
+// ========================================
+// GUARDAR ARCHIVOS ECG
+// ========================================
+
+formulario.addEventListener("submit", async (evento) => {
+
+    evento.preventDefault();
+
+    if (!idValido(pacienteId)) {
+
+        mensaje.textContent =
+            "El ID del paciente no es válido.";
+
+        return;
+    }
+
+    const encabezado = inputArchivo.files[0];
+    const datos = inputDatos.files[0];
+
+    if (!encabezado || !datos) {
+
+        mensaje.textContent =
+            "Selecciona los dos archivos .hea y .dat.";
+
+        return;
+    }
+
+    if (!encabezado.name.toLowerCase().endsWith(".hea")) {
+
+        mensaje.textContent =
+            "El encabezado debe tener extensión .hea.";
+
+        return;
+    }
+
+    if (!datos.name.toLowerCase().endsWith(".dat")) {
+
+        mensaje.textContent =
+            "El archivo de datos debe tener extensión .dat.";
+
+        return;
+    }
+
+    btnGuardar.disabled = true;
+    btnGuardar.textContent = "Guardando...";
+
+    mensaje.textContent =
+        "Subiendo los archivos ECG. Espera un momento...";
+
+    try {
+
+        const formularioDatos = new FormData(formulario);
+
+        const respuesta = await fetch(
+            "/api/pacientes/" +
+            encodeURIComponent(pacienteId) +
+            "/ecg",
+            {
+                method: "POST",
+                body: formularioDatos
+            }
+        );
+
+        if (respuesta.status === 401) {
+            window.location.href = "/";
+            return;
+        }
+
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok) {
+
+            throw new Error(
+                resultado.error ||
+                "No se pudieron guardar los archivos ECG."
+            );
+        }
+
+        formulario.reset();
+
+        document.getElementById("nombreArchivo").textContent =
+            "No se ha seleccionado ningún archivo.";
+
+        document.getElementById("nombreDatos").textContent =
+            "No se ha seleccionado ningún archivo.";
+
+        await cargarSenales();
+
+        mensaje.textContent =
+            resultado.mensaje ||
+            "Señal ECG registrada correctamente.";
+
+    } catch (error) {
+
+        console.error("Error al guardar ECG:", error);
+
+        mensaje.textContent =
+            error.message ||
+            "Ocurrió un error al guardar la señal.";
+
+    } finally {
+
+        btnGuardar.disabled = false;
+
+        btnGuardar.textContent = "Guardar señal ECG";
+    }
+
+});
+
+// ========================================
+// CARGA INICIAL
+// ========================================
+
+cargarSenales().catch(error => {
+
+    console.error("Error al cargar ECG:", error);
+
+    mensaje.textContent =
+        error.message ||
+        "Ocurrió un error al cargar las señales ECG.";
+
+});
+
+</script>
+
+</body>
+</html>

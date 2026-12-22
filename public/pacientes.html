@@ -1,0 +1,523 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Pacientes | e-Salud Cardiovascular</title>
+
+    <link rel="stylesheet" href="/style.css">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f7fa;
+            margin: 0;
+            padding: 30px;
+            color: #263445;
+        }
+
+        .contenedor {
+            max-width: 1250px;
+            margin: auto;
+        }
+
+        .panel {
+            background: white;
+            padding: 24px;
+            margin-bottom: 24px;
+            border-radius: 15px;
+            box-shadow: 0 3px 10px rgba(0,0,0,.08);
+        }
+
+        h1, h2 {
+            color: #0d6efd;
+        }
+
+        .formulario {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: bold;
+        }
+
+        input, button {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 11px;
+            border-radius: 8px;
+            border: 1px solid #d5dce5;
+        }
+
+        button {
+            background: #0d6efd;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #0b5ed7;
+        }
+
+        .tabla-contenedor {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 950px;
+        }
+
+        th, td {
+            padding: 13px;
+            text-align: left;
+            border-bottom: 1px solid #e6eaf0;
+            vertical-align: middle;
+        }
+
+        th {
+            background: #edf4ff;
+        }
+
+        .foto {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #e5eaf1;
+        }
+
+        .enlace {
+            display: inline-block;
+            margin-bottom: 20px;
+            color: #0d6efd;
+        }
+
+        #mensaje, #mensajeLista {
+            margin-top: 15px;
+            white-space: pre-wrap;
+        }
+
+        .acciones-paciente {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 9px 12px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .btn-historial {
+            background: #e7f1ff;
+            color: #0d6efd;
+        }
+
+        .btn-ecg {
+            background: #e6f7ef;
+            color: #198754;
+        }
+
+        .acciones-paciente:hover {
+            filter: brightness(.95);
+            text-decoration: underline;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 15px;
+            }
+
+            .panel {
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="contenedor">
+
+    <a class="enlace" href="/plataforma">
+        ← Volver al panel principal
+    </a>
+
+    <h1>Gestión de pacientes</h1>
+    <p>Registra pacientes y consulta su información clínica.</p>
+
+    <!-- =====================================
+         FORMULARIO DE REGISTRO
+    ====================================== -->
+
+    <section class="panel">
+        <h2>Registrar nuevo paciente</h2>
+
+        <form id="formPaciente" enctype="multipart/form-data">
+
+            <div class="formulario">
+
+                <div>
+                    <label for="nombre">Nombre completo</label>
+                    <input
+                        type="text"
+                        id="nombre"
+                        name="nombre"
+                        maxlength="120"
+                        required
+                    >
+                </div>
+
+                <div>
+                    <label for="fecha_nacimiento">
+                        Fecha de nacimiento
+                    </label>
+
+                    <input
+                        type="date"
+                        id="fecha_nacimiento"
+                        name="fecha_nacimiento"
+                        required
+                    >
+                </div>
+
+                <div>
+                    <label for="peso">Peso (kg)</label>
+
+                    <input
+                        type="number"
+                        id="peso"
+                        name="peso"
+                        min="0.01"
+                        max="500"
+                        step="0.01"
+                        required
+                    >
+                </div>
+
+                <div>
+                    <label for="estatura">Estatura (m)</label>
+
+                    <input
+                        type="number"
+                        id="estatura"
+                        name="estatura"
+                        min="0.01"
+                        max="2.8"
+                        step="0.01"
+                        required
+                    >
+                </div>
+
+                <div>
+                    <label for="foto_perfil">Fotografía</label>
+
+                    <input
+                        type="file"
+                        id="foto_perfil"
+                        name="foto"
+                        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    >
+                </div>
+
+                <div>
+                    <label for="archivo_ecg">
+                        Archivo de señal ECG
+                    </label>
+
+                    <input
+                        type="file"
+                        id="archivo_ecg"
+                        name="archivo_ecg"
+                        accept=".csv,.txt,.json"
+                    >
+                </div>
+
+            </div>
+
+            <p style="margin-top:20px">
+                <button type="submit">Guardar paciente</button>
+            </p>
+
+            <p id="mensaje" role="status" aria-live="polite"></p>
+
+        </form>
+    </section>
+
+    <!-- =====================================
+         LISTA DE PACIENTES
+    ====================================== -->
+
+    <section class="panel">
+        <h2>Lista de pacientes</h2>
+
+        <div class="tabla-contenedor">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Foto</th>
+                        <th>Nombre</th>
+                        <th>Edad</th>
+                        <th>Peso (kg)</th>
+                        <th>Estatura (m)</th>
+                        <th>Historial clínico</th>
+                        <th>Señales ECG</th>
+                    </tr>
+                </thead>
+
+                <tbody id="listaPacientes">
+                    <tr>
+                        <td colspan="7">Cargando pacientes...</td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </div>
+
+        <p id="mensajeLista" role="status" aria-live="polite"></p>
+    </section>
+
+</div>
+
+<script>
+    const formulario = document.getElementById("formPaciente");
+    const mensaje = document.getElementById("mensaje");
+    const lista = document.getElementById("listaPacientes");
+    const mensajeLista = document.getElementById("mensajeLista");
+
+    // Crear una celda de texto de forma segura.
+    function crearCelda(texto) {
+        const td = document.createElement("td");
+        td.textContent = texto ?? "—";
+        return td;
+    }
+
+    // Crear un enlace a la página del paciente.
+    function crearEnlacePaciente({
+        id,
+        nombre,
+        url,
+        clase,
+        icono,
+        texto
+    }) {
+        const enlace = document.createElement("a");
+
+        enlace.href = url + encodeURIComponent(id);
+        enlace.className = "acciones-paciente " + clase;
+        enlace.setAttribute(
+            "aria-label",
+            texto + " de " + nombre
+        );
+
+        const iconoElemento = document.createElement("span");
+        iconoElemento.setAttribute("aria-hidden", "true");
+        iconoElemento.textContent = icono;
+
+        const textoElemento = document.createElement("span");
+        textoElemento.textContent = texto;
+
+        enlace.append(iconoElemento, textoElemento);
+
+        return enlace;
+    }
+
+    // Consultar pacientes registrados en MySQL.
+    async function cargarPacientes() {
+        lista.replaceChildren();
+        mensajeLista.textContent = "";
+
+        const filaCarga = document.createElement("tr");
+        const celdaCarga = crearCelda("Cargando pacientes...");
+        celdaCarga.colSpan = 7;
+        filaCarga.appendChild(celdaCarga);
+        lista.appendChild(filaCarga);
+
+        try {
+            const respuesta = await fetch("/api/pacientes");
+
+            if (respuesta.status === 401) {
+                window.location.href = "/";
+                return;
+            }
+
+            if (!respuesta.ok) {
+                throw new Error(
+                    "No se pudo cargar la lista de pacientes."
+                );
+            }
+
+            const pacientes = await respuesta.json();
+
+            lista.replaceChildren();
+
+            if (!Array.isArray(pacientes) || pacientes.length === 0) {
+                const fila = document.createElement("tr");
+                const celda = crearCelda(
+                    "Todavía no hay pacientes registrados."
+                );
+
+                celda.colSpan = 7;
+                fila.appendChild(celda);
+                lista.appendChild(fila);
+                return;
+            }
+
+            pacientes.forEach(paciente => {
+                const fila = document.createElement("tr");
+
+                // FOTO
+                const celdaFoto = document.createElement("td");
+                const foto = document.createElement("img");
+
+                foto.className = "foto";
+                foto.alt = "Foto de " + paciente.nombre;
+
+                foto.src = paciente.foto_perfil
+                    ? "/api/pacientes/" +
+                      encodeURIComponent(paciente.id) +
+                      "/foto"
+                    : "/avatar-predeterminado.svg";
+
+                foto.onerror = () => {
+                    foto.onerror = null;
+                    foto.src = "/avatar-predeterminado.svg";
+                };
+
+                celdaFoto.appendChild(foto);
+                fila.appendChild(celdaFoto);
+
+                // DATOS DEL PACIENTE
+                fila.appendChild(
+                    crearCelda(paciente.nombre)
+                );
+
+                fila.appendChild(
+                    crearCelda(
+                        paciente.edad != null
+                            ? paciente.edad + " años"
+                            : "—"
+                    )
+                );
+
+                fila.appendChild(
+                    crearCelda(paciente.peso != null
+                        ? paciente.peso
+                        : "—")
+                );
+
+                fila.appendChild(
+                    crearCelda(paciente.estatura != null
+                        ? paciente.estatura
+                        : "—")
+                );
+
+                // COLUMNA: HISTORIAL CLÍNICO
+                const celdaHistorial =
+                    document.createElement("td");
+
+                const enlaceHistorial = crearEnlacePaciente({
+                    id: paciente.id,
+                    nombre: paciente.nombre,
+                    url: "/historial?id=",
+                    clase: "btn-historial",
+                    icono: "📋",
+                    texto: "Historial"
+                });
+
+                celdaHistorial.appendChild(enlaceHistorial);
+                fila.appendChild(celdaHistorial);
+
+                // COLUMNA: SEÑALES ECG
+                const celdaECG = document.createElement("td");
+
+                const enlaceECG = crearEnlacePaciente({
+                    id: paciente.id,
+                    nombre: paciente.nombre,
+                    url: "/senalecg.html?id=",
+                    clase: "btn-ecg",
+                    icono: "💓",
+                    texto: "Señales ECG"
+                });
+
+                celdaECG.appendChild(enlaceECG);
+                fila.appendChild(celdaECG);
+
+                lista.appendChild(fila);
+            });
+
+        } catch (error) {
+            lista.replaceChildren();
+
+            const fila = document.createElement("tr");
+            const celda = crearCelda(
+                "No fue posible cargar los pacientes."
+            );
+
+            celda.colSpan = 7;
+            fila.appendChild(celda);
+            lista.appendChild(fila);
+
+            mensajeLista.textContent = error.message;
+        }
+    }
+
+    // Registrar un nuevo paciente.
+    formulario.addEventListener("submit", async evento => {
+        evento.preventDefault();
+
+        mensaje.textContent = "Guardando información...";
+
+        try {
+            const datos = new FormData(formulario);
+
+            const respuesta = await fetch("/api/pacientes", {
+                method: "POST",
+                body: datos
+            });
+
+            if (respuesta.status === 401) {
+                window.location.href = "/";
+                return;
+            }
+
+            const resultado = await respuesta.json();
+
+            if (!respuesta.ok) {
+                throw new Error(
+                    resultado.error ||
+                    "No se pudo registrar el paciente."
+                );
+            }
+
+            mensaje.textContent =
+                resultado.mensaje ||
+                "Paciente registrado correctamente.";
+
+            formulario.reset();
+
+            await cargarPacientes();
+
+        } catch (error) {
+            mensaje.textContent = error.message;
+        }
+    });
+
+    // Cargar la lista al abrir la página.
+    cargarPacientes();
+</script>
+
+</body>
+</html>

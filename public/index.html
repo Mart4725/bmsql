@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Dashboard | e-Salud Cardiovascular</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet">
+
+    <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <style>
+
+        /* CONFIGURACIÓN GENERAL */
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f3f7ff;
+            color: #17365d;
+            min-height: 100vh;
+        }
+
+        /* BARRA SUPERIOR */
+
+        .barra-superior {
+            width: 100%;
+            min-height: 78px;
+            background: linear-gradient(90deg, #0865df, #0875f5);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 28px;
+            color: white;
+        }
+
+        .marca {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .logo {
+            font-size: 45px;
+            border-right: 2px solid white;
+            padding-right: 20px;
+            line-height: 1;
+        }
+
+        .nombre-plataforma {
+            font-size: 25px;
+            font-weight: bold;
+        }
+
+        .bienvenida {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        /* CONTENIDO PRINCIPAL */
+
+        .contenido {
+            width: 100%;
+            min-height: calc(100vh - 78px);
+            padding: 30px 35px 45px;
+            background:
+                radial-gradient(circle at 10% 20%,
+                rgba(13, 110, 253, 0.04), transparent 25%),
+                radial-gradient(circle at 90% 30%,
+                rgba(13, 110, 253, 0.04), transparent 25%),
+                #f5f8ff;
+        }
+
+        /* ENCABEZADO */
+
+        .encabezado {
+            text-align: center;
+            margin: 0 auto 35px;
+        }
+
+        .encabezado h1 {
+            font-size: 48px;
+            font-weight: bold;
+            color: #123366;
+            margin-bottom: 10px;
+        }
+
+        .encabezado p {
+            font-size: 23px;
+            color: #425574;
+            margin: 0;
+        }
+
+        /* MENU DE TARJETAS */
+
+        .menu-principal {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 28px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        /* TARJETAS */
+
+        .tarjeta-menu {
+            min-height: 440px;
+            background: white;
+            border-radius: 24px;
+            padding: 25px;
+            text-align: center;
+            text-decoration: none;
+            color: #123366;
+            border: 1px solid #dce8fa;
+            box-shadow: 0 5px 15px rgba(0, 55, 120, 0.10);
+
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+
+            transition: transform 0.3s ease,
+                        box-shadow 0.3s ease;
+        }
+
+        .tarjeta-menu:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 12px 25px rgba(0, 55, 120, 0.16);
+        }
+
+        /* ICONOS */
+
+        .icono {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 65px;
+            color: white;
+            margin: 0 auto 15px;
+        }
+
+        .icono-pacientes {
+            background: linear-gradient(135deg, #2999fa, #0865dc);
+        }
+
+        .icono-ecg {
+            background: linear-gradient(135deg, #10d3ca, #00a9a9);
+        }
+
+        .icono-historial {
+            background: linear-gradient(135deg, #9560e8, #6330b5);
+        }
+
+        /* TITULOS */
+
+        .tarjeta-menu h2 {
+            font-size: 32px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .tarjeta-menu p {
+            font-size: 20px;
+            line-height: 1.5;
+            color: #354967;
+            max-width: 340px;
+            margin: 0 auto 20px;
+        }
+
+        /* BOTONES */
+
+        .boton-entrar {
+            width: 100%;
+            padding: 17px;
+            border-radius: 18px;
+            color: white;
+            font-size: 22px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .boton-pacientes {
+            background: linear-gradient(90deg, #0875e9, #1476e8);
+        }
+
+        .boton-ecg {
+            background: linear-gradient(90deg, #08b9b5, #00aaa9);
+        }
+
+        .boton-historial {
+            background: linear-gradient(90deg, #7540c4, #6631b7);
+        }
+
+        .tarjeta-menu:hover .boton-entrar {
+            filter: brightness(1.08);
+        }
+
+        .boton-entrar i {
+            font-size: 26px;
+        }
+
+        /* DECORACIÓN INFERIOR */
+
+        .decoracion-inferior {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 35px;
+            color: #9bc3fa;
+            font-size: 40px;
+        }
+
+        .linea {
+            height: 3px;
+            background: #a9ceff;
+            flex: 1;
+        }
+
+        /* RESPONSIVE */
+
+        @media (max-width: 1000px) {
+
+            .menu-principal {
+                grid-template-columns: 1fr;
+                max-width: 600px;
+            }
+
+            .tarjeta-menu {
+                min-height: 390px;
+            }
+
+            .encabezado h1 {
+                font-size: 36px;
+            }
+        }
+
+        @media (max-width: 600px) {
+
+            .barra-superior {
+                padding: 12px;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+
+            .logo {
+                font-size: 32px;
+                padding-right: 10px;
+            }
+
+            .nombre-plataforma {
+                font-size: 17px;
+            }
+
+            .bienvenida {
+                font-size: 15px;
+            }
+
+            .contenido {
+                padding: 25px 15px;
+            }
+
+            .encabezado h1 {
+                font-size: 30px;
+            }
+
+            .encabezado p {
+                font-size: 17px;
+            }
+
+            .tarjeta-menu h2 {
+                font-size: 27px;
+            }
+
+            .tarjeta-menu p {
+                font-size: 17px;
+            }
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <!-- BARRA SUPERIOR -->
+
+    <header class="barra-superior">
+
+        <div class="marca">
+
+            <div class="logo">
+                <i class="bi bi-heart-pulse"></i>
+            </div>
+
+            <div class="nombre-plataforma">
+                Plataforma e-Salud Cardiovascular
+            </div>
+
+        </div>
+
+        <div class="bienvenida">
+            <i class="bi bi-person-circle"></i>
+            &nbsp; Bienvenido
+            <i class="bi bi-chevron-down"></i>
+        </div>
+
+    </header>
+
+
+    <!-- CONTENIDO PRINCIPAL -->
+
+    <main class="contenido">
+
+        <!-- ENCABEZADO -->
+
+        <section class="encabezado">
+
+            <h1>Dashboard Médico</h1>
+
+            <p>
+                Seleccione una opción del menú para comenzar
+            </p>
+
+        </section>
+
+
+        <!-- MENU PRINCIPAL -->
+
+        <section class="menu-principal">
+
+
+            <!-- OPCIÓN PACIENTES -->
+
+            <a href="/pacientes.html"
+               class="tarjeta-menu">
+
+                <div>
+
+                    <div class="icono icono-pacientes">
+                        <i class="bi bi-people-fill"></i>
+                    </div>
+
+                    <h2>Pacientes</h2>
+
+                    <p>
+                        Visualiza y gestiona la lista
+                        de pacientes registrados.
+                    </p>
+
+                </div>
+
+                <div class="boton-entrar boton-pacientes">
+
+                    Entrar
+
+                    <i class="bi bi-arrow-right"></i>
+
+                </div>
+
+            </a>
+
+
+            <!-- OPCIÓN SEÑALES ECG -->
+
+            <a href="/senalecg.html"
+               class="tarjeta-menu">
+
+                <div>
+
+                    <div class="icono icono-ecg">
+                        <i class="bi bi-activity"></i>
+                    </div>
+
+                    <h2>Señales ECG</h2>
+
+                    <p>
+                        Consulta y visualiza las señales
+                        electrocardiográficas.
+                    </p>
+
+                </div>
+
+                <div class="boton-entrar boton-ecg">
+
+                    Entrar
+
+                    <i class="bi bi-arrow-right"></i>
+
+                </div>
+
+            </a>
+
+
+            <!-- OPCIÓN HISTORIAL -->
+
+            <a href="/historial.html"
+               class="tarjeta-menu">
+
+                <div>
+
+                    <div class="icono icono-historial">
+                        <i class="bi bi-clipboard2-pulse"></i>
+                    </div>
+
+                    <h2>Historial</h2>
+
+                    <p>
+                        Revisa el historial clínico
+                        de los pacientes.
+                    </p>
+
+                </div>
+
+                <div class="boton-entrar boton-historial">
+
+                    Entrar
+
+                    <i class="bi bi-arrow-right"></i>
+
+                </div>
+
+            </a>
+
+
+        </section>
+
+
+        <!-- DECORACIÓN INFERIOR -->
+
+        <div class="decoracion-inferior">
+
+            <div class="linea"></div>
+
+            <i class="bi bi-activity"></i>
+
+            <i class="bi bi-heart-pulse"></i>
+
+            <i class="bi bi-activity"></i>
+
+            <div class="linea"></div>
+
+        </div>
+
+    </main>
+
+</body>
+
+</html>

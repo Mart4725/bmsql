@@ -1,0 +1,598 @@
+
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Crear cuenta | e-Salud Cardiovascular</title>
+
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Arial, sans-serif;
+            background: #f3f7ff;
+            color: #17365d;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* BARRA SUPERIOR */
+
+        .barra-superior {
+            width: 100%;
+            min-height: 60px;
+            background: linear-gradient(90deg, #0865df, #0875f5);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 22px;
+            color: white;
+        }
+
+        .marca {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .logo {
+            font-size: 35px;
+            border-right: 2px solid white;
+            padding-right: 15px;
+            line-height: 1;
+        }
+
+        .nombre-plataforma {
+            font-size: 21px;
+            font-weight: bold;
+        }
+
+        .acceso-seguro {
+            font-size: 15px;
+            font-weight: bold;
+        }
+
+        /* CONTENEDOR PRINCIPAL */
+
+        .contenedor-principal {
+            flex: 1;
+            min-height: calc(100vh - 60px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 12px 20px 35px;
+            position: relative;
+            overflow: hidden;
+
+            background:
+                radial-gradient(circle at 15% 30%,
+                rgba(13, 110, 253, 0.07), transparent 30%),
+                radial-gradient(circle at 85% 70%,
+                rgba(13, 110, 253, 0.07), transparent 30%),
+                #f3f7ff;
+        }
+
+        /* DECORACIÓN ECG */
+
+        .onda {
+            position: absolute;
+            width: 100%;
+            height: 140px;
+            left: 0;
+            pointer-events: none;
+            opacity: 0.35;
+            z-index: 0;
+        }
+
+        .onda-superior {
+            top: 20px;
+        }
+
+        .onda-inferior {
+            bottom: 5px;
+        }
+
+        /* TARJETA DE REGISTRO */
+
+        .tarjeta-registro {
+            width: 100%;
+            max-width: 480px;
+            background: rgba(255, 255, 255, 0.97);
+            border-radius: 23px;
+            padding: 20px 30px;
+            box-shadow: 0 8px 25px rgba(0, 75, 170, 0.15);
+            border: 1px solid #dce9fa;
+            position: relative;
+            z-index: 1;
+            text-align: center;
+        }
+
+        /* ICONO PRINCIPAL */
+
+        .icono-principal {
+            width: 78px;
+            height: 78px;
+            border-radius: 50%;
+            margin: 0 auto 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 42px;
+            color: white;
+            background: linear-gradient(135deg, #2999fa, #0865dc);
+        }
+
+        /* TITULOS */
+
+        .tarjeta-registro h1 {
+            font-size: 29px;
+            color: #123366;
+            margin: 5px 0;
+        }
+
+        .subtitulo {
+            font-size: 15px;
+            color: #64748b;
+            margin-bottom: 17px;
+        }
+
+        /* FORMULARIO */
+
+        .formulario {
+            width: 100%;
+        }
+
+        .campo {
+            width: 100%;
+            height: 47px;
+            display: flex;
+            align-items: center;
+            border: 2px solid #dce3ed;
+            border-radius: 13px;
+            margin-bottom: 10px;
+            padding: 0 14px;
+            background: white;
+            transition: 0.3s;
+        }
+
+        .campo:focus-within {
+            border-color: #1680f5;
+            box-shadow: 0 0 0 3px rgba(22, 128, 245, 0.10);
+        }
+
+        .campo i {
+            font-size: 20px;
+            color: #405570;
+            margin-right: 13px;
+        }
+
+        .campo input,
+        .campo select {
+            flex: 1;
+            width: 100%;
+            min-width: 0;
+            border: none;
+            outline: none;
+            font-size: 15px;
+            color: #263b59;
+            background: transparent;
+        }
+
+        .campo input::placeholder {
+            color: #8997aa;
+        }
+
+        .campo select {
+            cursor: pointer;
+        }
+
+        /* MOSTRAR CONTRASEÑA */
+
+        .mostrar-password {
+            cursor: pointer;
+            margin: 0 !important;
+            padding-left: 8px;
+        }
+
+        .mostrar-password:hover {
+            color: #0875f5;
+        }
+
+        /* BOTÓN */
+
+        .boton-registro {
+            width: 100%;
+            height: 49px;
+            border: none;
+            border-radius: 13px;
+            background: linear-gradient(90deg, #0865df, #0787ed);
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 3px;
+            transition: 0.3s;
+        }
+
+        .boton-registro:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0, 100, 220, 0.25);
+        }
+
+        /* ENLACE INICIAR SESIÓN */
+
+        .separador {
+            width: 100%;
+            height: 2px;
+            background: #e2e8f0;
+            margin: 14px 0;
+        }
+
+        .texto-login {
+            font-size: 15px;
+            color: #354967;
+            margin: 0;
+        }
+
+        .texto-login a {
+            color: #0875ed;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        .texto-login a:hover {
+            text-decoration: underline;
+        }
+
+        /* DECORACIÓN INFERIOR */
+
+        .decoracion-inferior {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            color: #9bc3fa;
+            font-size: 27px;
+            position: absolute;
+            bottom: 3px;
+            left: 0;
+            width: 100%;
+            pointer-events: none;
+        }
+
+        .linea {
+            flex: 1;
+            height: 3px;
+            background: #a9ceff;
+        }
+
+        /* PANTALLAS PEQUEÑAS */
+
+        @media (max-width: 600px) {
+
+            .barra-superior {
+                padding: 10px;
+            }
+
+            .logo {
+                font-size: 29px;
+                padding-right: 9px;
+            }
+
+            .nombre-plataforma {
+                font-size: 16px;
+            }
+
+            .acceso-seguro {
+                display: none;
+            }
+
+            .contenedor-principal {
+                padding: 20px 12px 40px;
+            }
+
+            .tarjeta-registro {
+                padding: 20px;
+            }
+
+            .tarjeta-registro h1 {
+                font-size: 26px;
+            }
+
+        }
+
+        @media (max-height: 650px) {
+
+            .contenedor-principal {
+                padding-top: 8px;
+                padding-bottom: 30px;
+            }
+
+            .tarjeta-registro {
+                padding-top: 12px;
+                padding-bottom: 12px;
+            }
+
+            .icono-principal {
+                width: 60px;
+                height: 60px;
+                font-size: 32px;
+            }
+
+            .subtitulo {
+                margin-bottom: 10px;
+            }
+
+            .campo {
+                height: 42px;
+                margin-bottom: 7px;
+            }
+
+            .boton-registro {
+                height: 44px;
+            }
+
+            .separador {
+                margin: 9px 0;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <!-- BARRA SUPERIOR -->
+
+    <header class="barra-superior">
+
+        <div class="marca">
+
+            <div class="logo">
+                <i class="bi bi-heart-pulse"></i>
+            </div>
+
+            <div class="nombre-plataforma">
+                Plataforma e-Salud Cardiovascular
+            </div>
+
+        </div>
+
+        <div class="acceso-seguro">
+            <i class="bi bi-person-circle"></i>
+            &nbsp; Crear cuenta
+        </div>
+
+    </header>
+
+
+    <!-- CONTENIDO PRINCIPAL -->
+
+    <main class="contenedor-principal">
+
+        <!-- DECORACIÓN SUPERIOR -->
+
+        <svg class="onda onda-superior"
+             viewBox="0 0 1200 180"
+             preserveAspectRatio="none">
+
+            <path d="M0 90 H70 L95 90 L115 55 L145 125
+                     L180 10 L220 155 L260 65 L290 90
+                     H390 M810 90 H900 L930 90 L960 55
+                     L990 125 L1020 10 L1060 155
+                     L1100 65 L1130 90 H1200"
+                  fill="none"
+                  stroke="#a9ceff"
+                  stroke-width="7"
+                  stroke-linecap="round"/>
+
+        </svg>
+
+
+        <!-- TARJETA DE REGISTRO -->
+
+        <section class="tarjeta-registro">
+
+            <div class="icono-principal">
+                <i class="bi bi-heart-pulse"></i>
+            </div>
+
+            <h1>Crear cuenta</h1>
+
+            <p class="subtitulo">
+                Regístrate para acceder a la plataforma
+            </p>
+
+
+            <!-- FORMULARIO ORIGINAL -->
+
+            <form action="/registro"
+                  method="POST"
+                  class="formulario">
+
+                <!-- NOMBRE -->
+
+                <div class="campo">
+
+                    <i class="bi bi-person"></i>
+
+                    <input
+                        type="text"
+                        name="nombre"
+                        placeholder="Nombre completo"
+                        autocomplete="name"
+                        required
+                    >
+
+                </div>
+
+
+                <!-- CORREO -->
+
+                <div class="campo">
+
+                    <i class="bi bi-envelope"></i>
+
+                    <input
+                        type="email"
+                        name="correo"
+                        placeholder="Correo electrónico"
+                        autocomplete="email"
+                        required
+                    >
+
+                </div>
+
+
+                <!-- CONTRASEÑA -->
+
+                <div class="campo">
+
+                    <i class="bi bi-lock-fill"></i>
+
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="Contraseña"
+                        autocomplete="new-password"
+                        required
+                    >
+
+                    <i class="bi bi-eye-slash mostrar-password"
+                       id="togglePassword"
+                       title="Mostrar contraseña">
+                    </i>
+
+                </div>
+
+
+                <!-- SELECCIÓN DE ROL -->
+
+                <div class="campo">
+
+                    <i class="bi bi-person-badge"></i>
+
+                    <select name="rol" required>
+
+                        <option value="">
+                            Selecciona un rol
+                        </option>
+
+                        <option value="paciente">
+                            Paciente
+                        </option>
+
+                        <option value="medico">
+                            Médico
+                        </option>
+
+                        <option value="admin">
+                            Administrador
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <!-- BOTÓN REGISTRARSE -->
+
+                <button type="submit" class="boton-registro">
+
+                    <i class="bi bi-person-plus-fill"></i>
+
+                    &nbsp; Registrarse
+
+                </button>
+
+            </form>
+
+
+            <!-- ENLACE DE INICIO DE SESIÓN -->
+
+            <div class="separador"></div>
+
+            <p class="texto-login">
+
+                ¿Ya tienes una cuenta?
+
+                <a href="/">
+                    Iniciar sesión
+                </a>
+
+            </p>
+
+        </section>
+
+
+        <!-- DECORACIÓN INFERIOR -->
+
+        <div class="decoracion-inferior">
+
+            <div class="linea"></div>
+
+            <i class="bi bi-activity"></i>
+
+            <i class="bi bi-heart-pulse"></i>
+
+            <i class="bi bi-activity"></i>
+
+            <div class="linea"></div>
+
+        </div>
+
+    </main>
+
+
+    <!-- MOSTRAR / OCULTAR CONTRASEÑA -->
+
+    <script>
+
+        const password = document.getElementById("password");
+
+        const togglePassword =
+            document.getElementById("togglePassword");
+
+        togglePassword.addEventListener("click", function () {
+
+            if (password.type === "password") {
+
+                password.type = "text";
+
+                togglePassword.classList.remove("bi-eye-slash");
+
+                togglePassword.classList.add("bi-eye");
+
+            } else {
+
+                password.type = "password";
+
+                togglePassword.classList.remove("bi-eye");
+
+                togglePassword.classList.add("bi-eye-slash");
+
+            }
+
+        });
+
+    </script>
+
+</body>
+
+</html>
