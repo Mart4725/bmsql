@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "database": "sistema_medico",
+  "mysqlVersion": "8.0.36",
+  "characterSet": "utf8mb4",
+  "collation": "utf8mb4_0900_ai_ci",
+  "tables": [
+    {
+      "name": "usuarios",
+      "sql": "CREATE TABLE `usuarios` (\n  `id` int NOT NULL AUTO_INCREMENT,\n  `nombre` varchar(100) NOT NULL,\n  `correo` varchar(100) NOT NULL,\n  `password` varchar(255) NOT NULL,\n  `rol` enum('admin','medico','paciente') NOT NULL,\n  `fecha_registro` timestamp NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `correo` (`correo`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "name": "pacientes",
+      "sql": "CREATE TABLE `pacientes` (\n  `id` int NOT NULL AUTO_INCREMENT,\n  `usuario_id` int NOT NULL,\n  `fecha_nacimiento` date DEFAULT NULL,\n  `nombre` varchar(120) NOT NULL DEFAULT '',\n  `foto_perfil` varchar(255) DEFAULT NULL,\n  `fecha_registro` timestamp NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  KEY `usuario_id` (`usuario_id`),\n  CONSTRAINT `pacientes_ibfk_1` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "name": "historial_clinico",
+      "sql": "CREATE TABLE `historial_clinico` (\n  `id` int NOT NULL AUTO_INCREMENT,\n  `paciente_id` int NOT NULL,\n  `peso` decimal(5,2) NOT NULL,\n  `estatura` decimal(4,2) NOT NULL,\n  `observaciones` text,\n  `fecha_registro` timestamp NULL DEFAULT CURRENT_TIMESTAMP,\n  PRIMARY KEY (`id`),\n  KEY `paciente_id` (`paciente_id`),\n  CONSTRAINT `historial_clinico_ibfk_1` FOREIGN KEY (`paciente_id`) REFERENCES `pacientes` (`id`) ON DELETE CASCADE\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    },
+    {
+      "name": "senales_ecg",
+      "sql": "CREATE TABLE `senales_ecg` (\n  `id` int NOT NULL AUTO_INCREMENT,\n  `paciente_id` int NOT NULL,\n  `archivo_ecg` varchar(255) NOT NULL,\n  `descripcion` varchar(255) DEFAULT NULL,\n  `fecha_registro` timestamp NULL DEFAULT CURRENT_TIMESTAMP,\n  `archivo_hea` varchar(255) DEFAULT NULL,\n  `archivo_dat` varchar(255) DEFAULT NULL,\n  `frecuencia_muestreo` int DEFAULT NULL,\n  `numero_canales` int DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `paciente_id` (`paciente_id`),\n  CONSTRAINT `senales_ecg_ibfk_1` FOREIGN KEY (`paciente_id`) REFERENCES `pacientes` (`id`) ON DELETE CASCADE\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    }
+  ]
+}
