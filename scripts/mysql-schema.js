@@ -120,7 +120,7 @@ async function importSchema() {
         await connection.end();
     }
     console.log('Imported the schema and saved local app credentials in .env.local.');
-    console.log('Start the app with: node --env-file=.env.local server.js');
+    console.log('Start the app with: node server.js');
 }
 
 const action = process.argv[2];

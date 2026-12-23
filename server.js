@@ -1,10 +1,11 @@
-require("dotenv").config();
+require("dotenv").config({ path: [".env.local", ".env"] });
 
 const express = require("express");
 const session = require("express-session");
 const bcrypt = require("bcrypt");
 const path = require("path");
 const http = require("http");
+const { randomBytes } = require("node:crypto");
 const { Server } = require("socket.io");
 const multer = require("multer");
 const fs = require("fs");
@@ -290,6 +291,10 @@ const almacenamiento = multer.diskStorage({
 
         const extension = path.extname(file.originalname).toLowerCase();
 
+        if (req.nombreRegistroECG) {
+            return cb(null, req.nombreRegistroECG + extension);
+        }
+
         const nombreArchivo =
             `${Date.now()}-${Math.round(Math.random() * 1e9)}${extension}`;
 
@@ -513,13 +518,17 @@ function validarParECG(req, res, next) {
         const texto = fs.readFileSync(
             encabezado.path,
             "utf8"
-        ).replace(/^\uFEFF/, "").trim();
+        ).replace(/^\uFEFF/, "");
 
-        const lineas = texto
-            .split(/\r?\n/)
-            .filter(linea => linea.trim() && !linea.trim().startsWith("#"));
+        const lineas = texto.split(/\r?\n/);
+        const indices = [];
+        for (const [indice, linea] of lineas.entries()) {
+            if (linea.trim() && !linea.trim().startsWith("#")) {
+                indices.push(indice);
+            }
+        }
 
-        const principal = lineas[0].trim().split(/\s+/);
+        const principal = lineas[indices[0]]?.trim().split(/\s+/) || [];
 
         const numeroCanales = Number(principal[1]);
         const frecuencia = Number.parseFloat(principal[2]);
@@ -541,7 +550,7 @@ function validarParECG(req, res, next) {
             });
         }
 
-        if (lineas.length < numeroCanales + 1) {
+        if (indices.length < numeroCanales + 1) {
             limpiarArchivos();
 
             return res.status(400).json({
@@ -550,35 +559,19 @@ function validarParECG(req, res, next) {
         }
 
         const nombreDatos = path.basename(
-            lineas[1].trim().split(/\s+/)[0]
-        );
+            lineas[indices[1]].trim().split(/\s+/)[0]
+        ).toLowerCase();
 
-        const nombreSubido = path.basename(
-            datos.originalname
-        );
-
-        if (
-            nombreDatos.toLowerCase() !==
-            nombreSubido.toLowerCase()
-        ) {
-            limpiarArchivos();
-
-            return res.status(400).json({
-                error:
-                    "Los archivos no corresponden. " +
-                    "El encabezado espera " + nombreDatos
-            });
-        }
-
-        // Validar formato de codificación de cada canal.
+        // Todos los canales deben apuntar a un único archivo WFDB 212.
         for (let i = 1; i <= numeroCanales; i++) {
 
-            const partes = lineas[i].trim().split(/\s+/);
+            const indice = indices[i];
+            const partes = lineas[indice].trim().split(/\s+/);
 
             if (
-                path.basename(partes[0]).toLowerCase() !==
-                    nombreDatos.toLowerCase() ||
-                Number.parseInt(partes[1], 10) !== 212
+                !nombreDatos.endsWith(".dat") ||
+                path.basename(partes[0]).toLowerCase() !== nombreDatos ||
+                Number(partes[1]) !== 212
             ) {
                 limpiarArchivos();
 
@@ -588,7 +581,16 @@ function validarParECG(req, res, next) {
                         "con el encabezado. Se requiere formato 212."
                 });
             }
+
+            lineas[indice] = lineas[indice].replace(/^(\s*)\S+/, `$1${datos.filename}`);
         }
+
+        // Guardar los nombres nuevos en el encabezado sin alterar la señal.
+        lineas[indices[0]] = lineas[indices[0]].replace(
+            /^(\s*)\S+/,
+            `$1${req.nombreRegistroECG}`
+        );
+        fs.writeFileSync(encabezado.path, lineas.join(texto.includes("\r\n") ? "\r\n" : "\n"));
 
         req.ecgMetadata = {
             canales: numeroCanales,
@@ -1923,6 +1925,17 @@ app.post(
 
     verificarSesionAPI,
 
+    (req, res, next) => {
+        const id = Number(req.params.id);
+        if (!Number.isSafeInteger(id) || id < 1) {
+            return res.status(400).json({ error: "Datos del registro no válidos." });
+        }
+
+        const fecha = new Date().toISOString().replace(/[-:.]/g, "");
+        req.nombreRegistroECG = `paciente${id}_${fecha}_${randomBytes(6).toString("hex")}`;
+        next();
+    },
+
     subirArchivos.fields([
         { name: "archivo_ecg", maxCount: 1 },
         { name: "archivo_datos", maxCount: 1 }
@@ -1942,11 +1955,7 @@ app.post(
                 ? req.body.descripcion.trim()
                 : "";
 
-        if (
-            !Number.isSafeInteger(id) ||
-            id < 1 ||
-            descripcion.length > 255
-        ) {
+        if (descripcion.length > 255) {
 
             eliminarArchivo(encabezado.path);
             eliminarArchivo(datos.path);

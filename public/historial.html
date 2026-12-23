@@ -11,8 +11,10 @@
 
     <style>
         body {
+            display: block;
+            box-sizing: border-box;
             margin: 0;
-            padding: 30px;
+            padding: clamp(14px, 3vw, 30px);
             background: #f5f7fa;
             color: #263445;
             font-family: Arial, sans-serif;
@@ -20,12 +22,12 @@
 
         main {
             max-width: 1000px;
-            margin: auto;
+            margin: 0 auto;
         }
 
         .tarjeta {
             background: white;
-            padding: 24px;
+            padding: clamp(16px, 3vw, 24px);
             margin: 20px 0;
             border-radius: 15px;
             box-shadow: 0 3px 10px rgba(0,0,0,.08);
@@ -33,6 +35,20 @@
 
         h1, h2 {
             color: #0d6efd;
+        }
+
+        .tarjeta h2 {
+            margin: 0 0 16px;
+            text-align: left;
+        }
+
+        .tarjeta form {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 680px;
+            margin-inline: auto;
+            padding: 0;
+            box-shadow: none;
         }
 
         .perfil {
@@ -76,6 +92,7 @@
             padding: 12px;
             text-align: left;
             border-bottom: 1px solid #e4e9f0;
+            overflow-wrap: anywhere;
         }
 
         th {
@@ -117,10 +134,27 @@
 
     <a href="/pacientes.html">← Volver a la lista de pacientes</a>
 
-    <h1>Historial clínico individual</h1>
+    <h1>Historial clínico</h1>
 
     <p id="mensaje" role="status">Cargando información...</p>
 
+    <section class="tarjeta" id="tablaPacientes" hidden>
+        <h2>Pacientes</h2>
+        <div class="tabla">
+            <table aria-label="Pacientes con acceso a historial clínico">
+                <thead>
+                    <tr>
+                        <th scope="col">Paciente</th>
+                        <th scope="col">ID</th>
+                        <th scope="col">Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="listaPacientes"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <div id="detallePaciente" hidden>
     <section class="tarjeta">
         <div class="perfil">
             <img id="foto" class="foto"
@@ -211,15 +245,17 @@
         <ul id="listaECG"></ul>
     </section>
 
+    </div>
 </main>
 
+<script src="/seleccionar-paciente.js"></script>
 <script>
     const parametros = new URLSearchParams(window.location.search);
     const pacienteId = parametros.get("id");
 
     const mensaje = document.getElementById("mensaje");
 
-    if (!/^[1-9]\d*$/.test(pacienteId || "")) {
+    if (pacienteId && !/^[1-9]\d*$/.test(pacienteId)) {
         mensaje.textContent = "No se indicó un ID de paciente válido.";
         document.getElementById("formMedicion").hidden = true;
         document.getElementById("formECG").hidden = true;
@@ -324,6 +360,7 @@
             listaECG.appendChild(item);
         });
 
+        document.getElementById("detallePaciente").hidden = false;
         mensaje.textContent = "";
     }
 
@@ -396,7 +433,8 @@
             }
         });
 
-    cargarHistorial().catch(error => {
+    const cargaInicial = pacienteId ? cargarHistorial() : cargarListaPacientes("Ver historial");
+    cargaInicial.catch(error => {
         mensaje.textContent = error.message;
     });
 </script>

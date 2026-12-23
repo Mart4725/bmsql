@@ -11,22 +11,22 @@
 
     <style>
         body {
+            display: block;
+            box-sizing: border-box;
             font-family: Arial, sans-serif;
             background: #f5f7fa;
             margin: 0;
-            padding: 30px;
+            padding: clamp(14px, 2.5vw, 32px);
             color: #263445;
         }
 
-        .contenedor {
-            max-width: 1250px;
-            margin: auto;
+        body:has(dialog[open]) {
+            overflow: hidden;
         }
 
         .panel {
             background: white;
-            padding: 24px;
-            margin-bottom: 24px;
+            padding: clamp(16px, 2vw, 24px);
             border-radius: 15px;
             box-shadow: 0 3px 10px rgba(0,0,0,.08);
         }
@@ -35,9 +35,57 @@
             color: #0d6efd;
         }
 
+        h1 {
+            margin: 0 0 20px;
+        }
+
+        .encabezado-panel {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .encabezado-panel h2 {
+            margin: 0;
+            text-align: left;
+        }
+
+        .encabezado-panel button {
+            width: auto;
+            padding-inline: 16px;
+        }
+
+        #registroPaciente {
+            box-sizing: border-box;
+            width: min(680px, calc(100% - 28px));
+            max-height: calc(100dvh - 28px);
+            padding: clamp(16px, 3vw, 28px);
+            border: 0;
+            border-radius: 15px;
+            color: inherit;
+        }
+
+        #registroPaciente::backdrop {
+            background: rgb(38 52 69 / 55%);
+        }
+
+        #cerrarRegistro {
+            color: #0d6efd;
+            background: #edf4ff;
+        }
+
+        #formPaciente {
+            width: 100%;
+            padding: 0;
+            box-shadow: none;
+        }
+
         .formulario {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 16px;
         }
 
@@ -74,7 +122,7 @@
         table {
             width: 100%;
             border-collapse: collapse;
-            min-width: 950px;
+            min-width: 720px;
         }
 
         th, td {
@@ -98,13 +146,17 @@
 
         .enlace {
             display: inline-block;
-            margin-bottom: 20px;
+            margin-bottom: 16px;
             color: #0d6efd;
         }
 
         #mensaje, #mensajeLista {
             margin-top: 15px;
             white-space: pre-wrap;
+        }
+
+        #mensaje:empty, #mensajeLista:empty {
+            margin: 0;
         }
 
         .acciones-paciente {
@@ -136,33 +188,58 @@
         }
 
         @media (max-width: 600px) {
-            body {
-                padding: 15px;
-            }
-
-            .panel {
-                padding: 16px;
+            .formulario {
+                grid-template-columns: minmax(0, 1fr);
             }
         }
     </style>
 </head>
 
 <body>
-<div class="contenedor">
+<main>
 
     <a class="enlace" href="/plataforma">
         ← Volver al panel principal
     </a>
 
     <h1>Gestión de pacientes</h1>
-    <p>Registra pacientes y consulta su información clínica.</p>
 
-    <!-- =====================================
-         FORMULARIO DE REGISTRO
-    ====================================== -->
+    <section class="panel" aria-labelledby="tituloLista">
+        <div class="encabezado-panel">
+            <h2 id="tituloLista">Lista de pacientes</h2>
+            <button type="button" id="abrirRegistro">Registrar paciente</button>
+        </div>
 
-    <section class="panel">
-        <h2>Registrar nuevo paciente</h2>
+        <div class="tabla-contenedor" role="region" aria-labelledby="tituloLista" tabindex="0">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Foto</th>
+                        <th scope="col">Nombre</th>
+                        <th scope="col">Edad</th>
+                        <th scope="col">Peso (kg)</th>
+                        <th scope="col">Estatura (m)</th>
+                        <th scope="col">Historial clínico</th>
+                        <th scope="col">Señales ECG</th>
+                    </tr>
+                </thead>
+
+                <tbody id="listaPacientes">
+                    <tr>
+                        <td colspan="7">Cargando pacientes...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p id="mensajeLista" role="status" aria-live="polite"></p>
+    </section>
+
+    <dialog id="registroPaciente" aria-labelledby="tituloRegistro">
+        <div class="encabezado-panel">
+            <h2 id="tituloRegistro">Registrar nuevo paciente</h2>
+            <button type="button" id="cerrarRegistro">Cerrar</button>
+        </div>
 
         <form id="formPaciente" enctype="multipart/form-data">
 
@@ -175,6 +252,7 @@
                         id="nombre"
                         name="nombre"
                         maxlength="120"
+                        autofocus
                         required
                     >
                 </div>
@@ -247,55 +325,34 @@
             </div>
 
             <p style="margin-top:20px">
-                <button type="submit">Guardar paciente</button>
+                <button type="submit" id="guardarPaciente">Guardar paciente</button>
             </p>
 
             <p id="mensaje" role="status" aria-live="polite"></p>
 
         </form>
-    </section>
-
-    <!-- =====================================
-         LISTA DE PACIENTES
-    ====================================== -->
-
-    <section class="panel">
-        <h2>Lista de pacientes</h2>
-
-        <div class="tabla-contenedor">
-
-            <table>
-                <thead>
-                    <tr>
-                        <th>Foto</th>
-                        <th>Nombre</th>
-                        <th>Edad</th>
-                        <th>Peso (kg)</th>
-                        <th>Estatura (m)</th>
-                        <th>Historial clínico</th>
-                        <th>Señales ECG</th>
-                    </tr>
-                </thead>
-
-                <tbody id="listaPacientes">
-                    <tr>
-                        <td colspan="7">Cargando pacientes...</td>
-                    </tr>
-                </tbody>
-            </table>
-
-        </div>
-
-        <p id="mensajeLista" role="status" aria-live="polite"></p>
-    </section>
-
-</div>
+    </dialog>
+</main>
 
 <script>
     const formulario = document.getElementById("formPaciente");
     const mensaje = document.getElementById("mensaje");
     const lista = document.getElementById("listaPacientes");
     const mensajeLista = document.getElementById("mensajeLista");
+    const registro = document.getElementById("registroPaciente");
+    const abrirRegistro = document.getElementById("abrirRegistro");
+    const cerrarRegistro = document.getElementById("cerrarRegistro");
+    const guardarPaciente = document.getElementById("guardarPaciente");
+
+    abrirRegistro.addEventListener("click", () => {
+        mensaje.textContent = "";
+        registro.showModal();
+    });
+    cerrarRegistro.addEventListener("click", () => registro.close());
+    registro.addEventListener("close", () => abrirRegistro.focus());
+    registro.addEventListener("cancel", evento => {
+        if (guardarPaciente.disabled) evento.preventDefault();
+    });
 
     // Crear una celda de texto de forma segura.
     function crearCelda(texto) {
@@ -478,6 +535,8 @@
     formulario.addEventListener("submit", async evento => {
         evento.preventDefault();
 
+        guardarPaciente.disabled = true;
+        cerrarRegistro.disabled = true;
         mensaje.textContent = "Guardando información...";
 
         try {
@@ -502,16 +561,16 @@
                 );
             }
 
-            mensaje.textContent =
-                resultado.mensaje ||
-                "Paciente registrado correctamente.";
-
             formulario.reset();
-
+            registro.close();
             await cargarPacientes();
+            mensajeLista.textContent ||= resultado.mensaje || "Paciente registrado correctamente.";
 
         } catch (error) {
             mensaje.textContent = error.message;
+        } finally {
+            guardarPaciente.disabled = false;
+            cerrarRegistro.disabled = false;
         }
     });
 

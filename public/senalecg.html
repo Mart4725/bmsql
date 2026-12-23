@@ -10,8 +10,10 @@
 
     <style>
         body {
+            display: block;
+            box-sizing: border-box;
             margin: 0;
-            padding: 30px;
+            padding: clamp(14px, 3vw, 30px);
             background: #f5f7fa;
             color: #263445;
             font-family: Arial, sans-serif;
@@ -19,12 +21,12 @@
 
         main {
             max-width: 1000px;
-            margin: auto;
+            margin: 0 auto;
         }
 
         .tarjeta {
             background: white;
-            padding: 24px;
+            padding: clamp(16px, 3vw, 24px);
             margin: 20px 0;
             border-radius: 15px;
             box-shadow: 0 3px 10px rgba(0,0,0,.08);
@@ -32,6 +34,20 @@
 
         h1, h2 {
             color: #0d6efd;
+        }
+
+        .tarjeta h2 {
+            margin: 0 0 16px;
+            text-align: left;
+        }
+
+        .tarjeta form {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 680px;
+            margin-inline: auto;
+            padding: 0;
+            box-shadow: none;
         }
 
         .datos {
@@ -101,6 +117,7 @@
             padding: 12px;
             text-align: left;
             border-bottom: 1px solid #e4e9f0;
+            overflow-wrap: anywhere;
         }
 
         th {
@@ -121,7 +138,7 @@
             border: 2px dashed #b8c9df;
             padding: 18px;
             border-radius: 10px;
-            margin-top: 10px;
+            margin: 8px 0 16px;
         }
 
         .informacion-archivo {
@@ -133,7 +150,7 @@
             line-height: 1.6;
         }
 
-        #nombreArchivo {
+        #nombreArchivo, #nombreDatos {
             color: #0d6efd;
             font-weight: bold;
             overflow-wrap: anywhere;
@@ -178,17 +195,6 @@
         }
 
 
-        @media (max-width: 600px) {
-            body {
-                padding: 15px;
-            }
-
-            .tarjeta {
-                padding: 16px;
-            }
-        }
-        
-        
         /* Controles del visor ECG */
 
         .controles-ecg {
@@ -308,6 +314,23 @@
         Cargando información...
     </p>
 
+    <section class="tarjeta" id="tablaPacientes" hidden>
+        <h2>Pacientes</h2>
+        <div class="tabla">
+            <table aria-label="Pacientes con acceso a señales ECG">
+                <thead>
+                    <tr>
+                        <th scope="col">Paciente</th>
+                        <th scope="col">ID</th>
+                        <th scope="col">Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="listaPacientes"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <div id="detallePaciente" hidden>
     <!-- INFORMACIÓN DEL PACIENTE -->
     <section class="tarjeta">
 
@@ -472,12 +495,14 @@
 </section>
 
 
+    </div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 
 <script src="/socket.io/socket.io.js"></script>
 
+<script src="/seleccionar-paciente.js"></script>
 <script>
 
     // =========================================
@@ -1551,6 +1576,7 @@ async function cargarSenales() {
     document.getElementById("totalSenales").textContent =
         senales.length;
 
+    document.getElementById("detallePaciente").hidden = false;
     tablaECG.replaceChildren();
 
     if (senales.length === 0) {
@@ -1755,7 +1781,8 @@ formulario.addEventListener("submit", async (evento) => {
 // CARGA INICIAL
 // ========================================
 
-cargarSenales().catch(error => {
+const cargaInicial = pacienteId ? cargarSenales() : cargarListaPacientes("Ver señales ECG");
+cargaInicial.catch(error => {
 
     console.error("Error al cargar ECG:", error);
 

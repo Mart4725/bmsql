@@ -19,9 +19,9 @@ The export uses the app's database settings from `.env` and `.env.local`. It wri
 ```sh
 git pull --ff-only
 node scripts/mysql-schema.js import
-node --env-file=.env.local server.js
+node server.js
 ```
 
 The import creates the database from the snapshot and a local `bmsql_app` account. It refuses to replace an existing database, account, or `.env.local`. On the fresh Homebrew installation, the local `root` account can connect without a password. If you have since set its password, supply it privately through `MYSQL_ADMIN_PASSWORD` when running the import.
 
-Use Node.js 22 and install the repository's npm dependencies if this is a fresh checkout. `--env-file` loads the generated `.env.local` for the app. Register a new app login after import. Patient rows and files remain on the original computer.
+Use Node.js 22 and install the repository's npm dependencies if this is a fresh checkout. The app reads the generated `.env.local` before `.env`. Register a new app login after import. Patient rows and files remain on the original computer.
