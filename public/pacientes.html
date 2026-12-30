@@ -58,7 +58,7 @@
             padding-inline: 16px;
         }
 
-        #registroPaciente {
+        #registroPaciente, #cuentaPaciente {
             box-sizing: border-box;
             width: min(680px, calc(100% - 28px));
             max-height: calc(100dvh - 28px);
@@ -68,7 +68,7 @@
             color: inherit;
         }
 
-        #registroPaciente::backdrop {
+        #registroPaciente::backdrop, #cuentaPaciente::backdrop {
             background: rgb(38 52 69 / 55%);
         }
 
@@ -77,7 +77,7 @@
             background: #edf4ff;
         }
 
-        #formPaciente {
+        #formPaciente, #formCuenta {
             width: 100%;
             padding: 0;
             box-shadow: none;
@@ -182,6 +182,16 @@
             color: #198754;
         }
 
+        .btn-crear-cuenta {
+            width: auto;
+            background: #edf4ff;
+            color: #0d6efd;
+        }
+
+        .btn-crear-cuenta:hover {
+            background: #dce8fa;
+        }
+
         .acciones-paciente:hover {
             filter: brightness(.95);
             text-decoration: underline;
@@ -221,12 +231,13 @@
                         <th scope="col">Estatura (m)</th>
                         <th scope="col">Historial clínico</th>
                         <th scope="col">Señales ECG</th>
+                        <th scope="col">Acceso</th>
                     </tr>
                 </thead>
 
                 <tbody id="listaPacientes">
                     <tr>
-                        <td colspan="7">Cargando pacientes...</td>
+                        <td colspan="8">Cargando pacientes...</td>
                     </tr>
                 </tbody>
             </table>
@@ -332,6 +343,25 @@
 
         </form>
     </dialog>
+
+    <dialog id="cuentaPaciente" aria-labelledby="tituloCuenta">
+        <div class="encabezado-panel">
+            <h2 id="tituloCuenta">Crear acceso del paciente</h2>
+            <button type="button" id="cerrarCuenta">Cerrar</button>
+        </div>
+        <form id="formCuenta">
+            <div id="campoCorreoCuenta">
+                <label for="correoCuenta">Correo electrónico</label>
+                <input id="correoCuenta" name="correo" type="email" maxlength="100" required autofocus>
+            </div>
+            <p><button type="submit" id="guardarCuentaPaciente">Generar enlace</button></p>
+        </form>
+        <p id="mensajeCuenta" role="status" aria-live="polite"></p>
+        <div id="resultadoCuenta" hidden>
+            <label for="enlaceCuenta">Enlace para establecer contraseña</label>
+            <input id="enlaceCuenta" readonly>
+        </div>
+    </dialog>
 </main>
 
 <script>
@@ -343,6 +373,15 @@
     const abrirRegistro = document.getElementById("abrirRegistro");
     const cerrarRegistro = document.getElementById("cerrarRegistro");
     const guardarPaciente = document.getElementById("guardarPaciente");
+    const cuentaPaciente = document.getElementById("cuentaPaciente");
+    const formCuenta = document.getElementById("formCuenta");
+    const mensajeCuenta = document.getElementById("mensajeCuenta");
+    const cerrarCuenta = document.getElementById("cerrarCuenta");
+    const guardarCuentaPaciente = document.getElementById("guardarCuentaPaciente");
+    const campoCorreoCuenta = document.getElementById("campoCorreoCuenta");
+    const correoCuenta = document.getElementById("correoCuenta");
+    const resultadoCuenta = document.getElementById("resultadoCuenta");
+    const enlaceCuenta = document.getElementById("enlaceCuenta");
 
     abrirRegistro.addEventListener("click", () => {
         mensaje.textContent = "";
@@ -352,6 +391,47 @@
     registro.addEventListener("close", () => abrirRegistro.focus());
     registro.addEventListener("cancel", evento => {
         if (guardarPaciente.disabled) evento.preventDefault();
+    });
+
+    cerrarCuenta.addEventListener("click", () => cuentaPaciente.close());
+    cuentaPaciente.addEventListener("close", () => {
+        formCuenta.reset();
+        resultadoCuenta.hidden = true;
+        enlaceCuenta.value = "";
+    });
+    cuentaPaciente.addEventListener("cancel", evento => {
+        if (guardarCuentaPaciente.disabled) evento.preventDefault();
+    });
+
+    formCuenta.addEventListener("submit", async evento => {
+        evento.preventDefault();
+        guardarCuentaPaciente.disabled = true;
+        cerrarCuenta.disabled = true;
+        mensajeCuenta.textContent = "Generando enlace…";
+        resultadoCuenta.hidden = true;
+        enlaceCuenta.value = "";
+        try {
+            const paciente = encodeURIComponent(cuentaPaciente.dataset.paciente);
+            const respuesta = await fetch("/api/pacientes/" + paciente + "/cuenta", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(Object.fromEntries(new FormData(formCuenta)))
+            });
+            const datos = await respuesta.json();
+            if (!respuesta.ok) throw new Error(datos.error);
+            campoCorreoCuenta.hidden = true;
+            correoCuenta.disabled = true;
+            enlaceCuenta.value = new URL(datos.enlace, window.location.origin).href;
+            resultadoCuenta.hidden = false;
+            mensajeCuenta.textContent = datos.mensaje;
+            enlaceCuenta.select();
+            await cargarPacientes();
+        } catch (error) {
+            mensajeCuenta.textContent = error.message;
+        } finally {
+            guardarCuentaPaciente.disabled = false;
+            cerrarCuenta.disabled = false;
+        }
     });
 
     // Crear una celda de texto de forma segura.
@@ -398,7 +478,7 @@
 
         const filaCarga = document.createElement("tr");
         const celdaCarga = crearCelda("Cargando pacientes...");
-        celdaCarga.colSpan = 7;
+        celdaCarga.colSpan = 8;
         filaCarga.appendChild(celdaCarga);
         lista.appendChild(filaCarga);
 
@@ -426,7 +506,7 @@
                     "Todavía no hay pacientes registrados."
                 );
 
-                celda.colSpan = 7;
+                celda.colSpan = 8;
                 fila.appendChild(celda);
                 lista.appendChild(fila);
                 return;
@@ -512,6 +592,24 @@
                 celdaECG.appendChild(enlaceECG);
                 fila.appendChild(celdaECG);
 
+                const acceso = fila.insertCell();
+                const crearAcceso = document.createElement("button");
+                const etiqueta = paciente.tiene_cuenta ? "Enlace de contraseña" : "Crear acceso";
+                crearAcceso.type = "button";
+                crearAcceso.className = "acciones-paciente btn-crear-cuenta";
+                crearAcceso.textContent = etiqueta;
+                crearAcceso.setAttribute("aria-label", etiqueta + " para " + paciente.nombre);
+                crearAcceso.addEventListener("click", () => {
+                    formCuenta.reset();
+                    mensajeCuenta.textContent = "";
+                    campoCorreoCuenta.hidden = Boolean(paciente.tiene_cuenta);
+                    correoCuenta.disabled = Boolean(paciente.tiene_cuenta);
+                    cuentaPaciente.dataset.paciente = paciente.id;
+                    document.getElementById("tituloCuenta").textContent = etiqueta + " para " + paciente.nombre;
+                    cuentaPaciente.showModal();
+                });
+                acceso.appendChild(crearAcceso);
+
                 lista.appendChild(fila);
             });
 
@@ -523,7 +621,7 @@
                 "No fue posible cargar los pacientes."
             );
 
-            celda.colSpan = 7;
+            celda.colSpan = 8;
             fila.appendChild(celda);
             lista.appendChild(fila);
 

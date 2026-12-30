@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Usuarios | e-Salud Cardiovascular</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/cuentas.css">
+</head>
+<body>
+<main>
+    <nav aria-label="Cuenta">
+        <a href="/plataforma">← Volver al panel</a>
+        <a href="/logout">Cerrar sesión</a>
+    </nav>
+    <h1>Usuarios</h1>
+    <section class="tarjeta-cuenta">
+        <h2>Crear cuenta de médico</h2>
+        <form id="crearMedico">
+            <label>Nombre <input name="nombre" maxlength="100" required></label>
+            <label>Correo electrónico <input name="correo" type="email" maxlength="100" required></label>
+            <label>Contraseña inicial <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+            <button type="submit">Crear cuenta</button>
+        </form>
+    </section>
+    <p id="estado" role="status" aria-live="polite"></p>
+    <section class="tarjeta-cuenta">
+        <h2>Cuentas</h2>
+        <div class="tabla-cuentas">
+            <table>
+                <thead><tr><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Rol</th><th scope="col">Paciente</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+                <tbody id="cuentas"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<script>
+    const estado = document.getElementById("estado");
+    const tabla = document.getElementById("cuentas");
+    const formulario = document.getElementById("crearMedico");
+    const roles = { admin: "Administrador", medico: "Médico", paciente: "Paciente" };
+
+    async function pedir(ruta, opciones) {
+        const respuesta = await fetch(ruta, opciones);
+        const datos = await respuesta.json();
+        if (!respuesta.ok) throw new Error(datos.error);
+        return datos;
+    }
+
+    async function guardar(ruta, cuerpo, metodo = "POST") {
+        const datos = await pedir(ruta, {
+            method: metodo,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(cuerpo)
+        });
+        estado.textContent = datos.mensaje;
+        await cargarCuentas();
+    }
+
+    function crearAccion(celda, texto, ejecutar) {
+        const boton = document.createElement("button");
+        boton.type = "button";
+        boton.textContent = texto;
+        boton.addEventListener("click", async () => {
+            boton.disabled = true;
+            try { await ejecutar(); }
+            catch (error) { estado.textContent = error.message; }
+            finally { boton.disabled = false; }
+        });
+        celda.appendChild(boton);
+    }
+
+    async function cargarCuentas() {
+        const cuentas = await pedir("/api/usuarios");
+        tabla.replaceChildren();
+        for (const cuenta of cuentas) {
+            const fila = tabla.insertRow();
+            for (const valor of [cuenta.nombre, cuenta.correo, roles[cuenta.rol], cuenta.paciente_id ?? "—", cuenta.pendiente ? "Sin configurar" : "Activa"]) {
+                fila.insertCell().textContent = valor;
+            }
+            const acciones = fila.insertCell();
+            if (!cuenta.pendiente && cuenta.rol !== "admin" && !cuenta.paciente_id) {
+                const rol = cuenta.rol === "medico" ? "paciente" : "medico";
+                crearAccion(acciones, "Cambiar a " + roles[rol], () => guardar(`/api/usuarios/${cuenta.id}/rol`, { rol }, "PATCH"));
+            }
+            if (cuenta.paciente_id) {
+                crearAccion(acciones, "Retirar acceso", () => {
+                    if (window.confirm("¿Retirar a esta cuenta el acceso a su expediente?")) {
+                        return guardar(`/api/usuarios/${cuenta.id}/vinculo`, {}, "DELETE");
+                    }
+                });
+            }
+        }
+    }
+
+    formulario.addEventListener("submit", async evento => {
+        evento.preventDefault();
+        const boton = formulario.querySelector("button");
+        boton.disabled = true;
+        try {
+            await guardar("/api/usuarios/medicos", Object.fromEntries(new FormData(formulario)));
+            formulario.reset();
+        } catch (error) { estado.textContent = error.message; }
+        finally { boton.disabled = false; }
+    });
+
+    cargarCuentas().catch(error => { estado.textContent = error.message; });
+</script>
+</body>
+</html>

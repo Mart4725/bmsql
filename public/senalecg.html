@@ -304,7 +304,7 @@
 <body>
 <main>
 
-    <a href="/pacientes.html">
+    <a id="volver" href="/pacientes.html">
         ← Volver a la lista de pacientes
     </a>
 
@@ -359,7 +359,7 @@
 
     <!-- FORMULARIO PARA REGISTRAR ECG -->
     
-<section class="tarjeta" id="tarjetaFormulario">
+<section class="tarjeta" id="tarjetaFormulario" hidden>
 
     <h2>Registrar una señal ECG</h2>
 
@@ -1563,6 +1563,13 @@ async function cargarSenales() {
         throw new Error("No se encontró el paciente.");
     }
 
+    document.getElementById("tarjetaFormulario").hidden = !datos.puedeEditar;
+    if (!datos.puedeEditar) {
+        const volver = document.getElementById("volver");
+        volver.href = "/mi-salud";
+        volver.textContent = "← Volver a Mi salud";
+    }
+
     document.getElementById("idPaciente").textContent =
         pacienteId;
 
@@ -1630,36 +1637,20 @@ async function cargarSenales() {
                 botonVisualizar.textContent = "Sin archivo DAT";
             }
        
-// Agregar botón Visualizar ECG.
-celdaAccion.appendChild(botonVisualizar);
+            celdaAccion.appendChild(botonVisualizar);
 
-// Crear botón Eliminar ECG.
-const botonEliminar = document.createElement("button");
+            if (datos.puedeEditar) {
+                const botonEliminar = document.createElement("button");
+                botonEliminar.type = "button";
+                botonEliminar.className = "btn-eliminar";
+                botonEliminar.textContent = "🗑️";
+                botonEliminar.title = "Eliminar señal ECG";
+                botonEliminar.setAttribute("aria-label", "Eliminar señal ECG " + ecg.id);
+                botonEliminar.addEventListener("click", () => eliminarSenal(ecg.id));
+                celdaAccion.appendChild(botonEliminar);
+            }
 
-botonEliminar.type = "button";
-
-botonEliminar.className = "btn-eliminar";
-
-botonEliminar.textContent = "🗑️";
-
-botonEliminar.title = "Eliminar señal ECG";
-
-botonEliminar.setAttribute(
-    "aria-label",
-    "Eliminar señal ECG " + ecg.id
-);
-
-// Ejecutar eliminación.
-botonEliminar.addEventListener("click", () => {
-    eliminarSenal(ecg.id);
-});
-
-// Agregar botón a la tabla.
-celdaAccion.appendChild(botonEliminar);
-
-fila.appendChild(celdaAccion);
-
-
+            fila.appendChild(celdaAccion);
             tablaECG.appendChild(fila);
 
         });

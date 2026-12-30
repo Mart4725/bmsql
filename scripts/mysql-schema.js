@@ -3,6 +3,7 @@ const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const dotenv = require('dotenv');
 const mysql = require('mysql2/promise');
+const { aplicarEsquemaUsuarios, concederPermisosUsuarios } = require('../lib/esquema-usuarios');
 
 const root = path.resolve(__dirname, '..');
 const snapshotPath = path.join(root, 'database', 'schema.json');
@@ -94,11 +95,13 @@ async function importSchema() {
         createdDatabase = true;
         await connection.query('USE ??', [database]);
         for (const table of tables) await connection.query(table.sql);
+        await aplicarEsquemaUsuarios(connection);
 
         await connection.query(`CREATE USER ${account} IDENTIFIED BY ?`, [password]);
         createdUser = true;
         await connection.query(`GRANT SELECT, INSERT, DELETE ON ??.* TO ${account}`, [database]);
         await connection.query(`GRANT ALTER, CREATE ON ??.senales_ecg TO ${account}`, [database]);
+        await concederPermisosUsuarios(connection, database, appUser, '127.0.0.1');
 
         await fs.writeFile(localEnv, [
             'DB_HOST=127.0.0.1',
@@ -119,8 +122,8 @@ async function importSchema() {
     } finally {
         await connection.end();
     }
-    console.log('Imported the schema and saved local app credentials in .env.local.');
-    console.log('Start the app with: node server.js');
+    console.log('Imported the current schema and saved local app credentials in .env.local.');
+    console.log('Create your first admin with: node scripts/mysql-usuarios.js crear-admin "admin@example.test" "Admin Name"');
 }
 
 const action = process.argv[2];

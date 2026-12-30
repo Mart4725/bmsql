@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Establecer contraseña | e-Salud Cardiovascular</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/cuentas.css">
+</head>
+<body>
+<main style="max-width: 520px">
+    <h1>Establecer contraseña</h1>
+    <div class="tarjeta-cuenta">
+        <p id="estado" role="status" aria-live="polite"></p>
+        <form id="formContrasena" method="post" action="/api/contrasena" hidden>
+            <label>Contraseña nueva
+                <input type="password" name="password" autocomplete="new-password" minlength="8" required>
+            </label>
+            <label>Confirmar contraseña
+                <input type="password" name="confirmacion" autocomplete="new-password" minlength="8" required>
+            </label>
+            <button type="submit">Guardar contraseña</button>
+        </form>
+    </div>
+    <a href="/">Ir a iniciar sesión</a>
+</main>
+<script>
+    const formulario = document.getElementById("formContrasena");
+    const estado = document.getElementById("estado");
+    const token = location.hash.slice(1);
+    if (/^[a-f0-9]{64}$/.test(token)) {
+        formulario.hidden = false;
+        estado.textContent = "Escribe y confirma tu nueva contraseña.";
+    } else {
+        estado.textContent = "Pide a tu médico un enlace para establecer tu contraseña.";
+    }
+
+    formulario.addEventListener("submit", async evento => {
+        evento.preventDefault();
+        const boton = formulario.querySelector("button");
+        boton.disabled = true;
+        try {
+            const respuesta = await fetch("/api/contrasena", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ token, ...Object.fromEntries(new FormData(formulario)) })
+            });
+            const datos = await respuesta.json();
+            if (!respuesta.ok) throw new Error(datos.error);
+            formulario.reset();
+            formulario.hidden = true;
+            history.replaceState(null, "", location.pathname);
+            estado.textContent = datos.mensaje;
+        } catch (error) {
+            estado.textContent = error.message;
+        } finally {
+            boton.disabled = false;
+        }
+    });
+</script>
+</body>
+</html>

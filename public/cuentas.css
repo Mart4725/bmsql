@@ -1,0 +1,82 @@
+body {
+    display: block;
+    box-sizing: border-box;
+    padding: clamp(16px, 4vw, 40px);
+    color: #263445;
+}
+
+main {
+    max-width: 1080px;
+    margin-inline: auto;
+}
+
+nav {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+h1, h2 {
+    color: #0d6efd;
+    text-align: left;
+}
+
+.tarjeta-cuenta {
+    background: white;
+    border: 1px solid #dce8fa;
+    border-radius: 16px;
+    padding: clamp(16px, 3vw, 24px);
+    margin: 16px 0;
+}
+
+.tarjeta-cuenta h2 {
+    margin: 0 0 16px;
+}
+
+.tarjeta-cuenta form {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0;
+    box-shadow: none;
+}
+
+.tarjeta-cuenta button {
+    width: auto;
+    margin-top: 8px;
+}
+
+.tarjeta-cuenta label {
+    display: block;
+    margin-bottom: 12px;
+    font-weight: bold;
+}
+
+.tarjeta-cuenta [hidden] {
+    display: none;
+}
+
+.tarjeta-cuenta input {
+    margin-top: 6px;
+}
+
+.tabla-cuentas {
+    overflow-x: auto;
+}
+
+.tabla-cuentas table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.tabla-cuentas th, .tabla-cuentas td {
+    padding: 10px;
+    border-bottom: 1px solid #e5eaf1;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.acciones-cuenta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}

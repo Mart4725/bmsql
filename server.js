@@ -10,6 +10,8 @@ const { Server } = require("socket.io");
 const multer = require("multer");
 const fs = require("fs");
 const FileType = require("file-type");
+const registrarRutasCuentas = require("./routes/cuentas");
+const { huella } = require("./lib/cuentas");
 
 const conexion = require("./config/db");
 
@@ -84,8 +86,8 @@ function mostrarMensajeHTML(res, titulo, mensaje, tipo = "error") {
     const exito = tipo === "exito";
     const color = exito ? "#198754" : "#dc3545";
     const icono = exito ? "✓" : "!";
-    const enlace = exito ? "/" : "/registro.html";
-    const textoEnlace = exito ? "Iniciar sesión" : "Volver al registro";
+    const enlace = "/";
+    const textoEnlace = "Volver al inicio de sesión";
 
     return res.status(exito ? 200 : 400).send(`
         <!DOCTYPE html>
@@ -657,36 +659,43 @@ io.engine.use(sessionMiddleware);
 // VERIFICAR SESIÓN PARA PÁGINAS
 // ========================================
 
-function verificarSesion(req, res, next) {
-
-    if (
-        req.session &&
-        req.session.usuario &&
-        req.session.usuario.id
-    ) {
-        return next();
-    }
-
-    return res.redirect("/");
+async function obtenerUsuarioActivo(sesion) {
+    if (!sesion?.id || !sesion.credencial) return null;
+    const [[usuario]] = await conexion.cuentas.execute(`
+        SELECT id, nombre, correo, rol FROM usuarios
+        WHERE id = ? AND SHA2(password, 256) = ?
+    `, [sesion.id, sesion.credencial]);
+    return usuario || null;
 }
 
 // ========================================
 // VERIFICAR SESIÓN PARA APIS
 // ========================================
 
-function verificarSesionAPI(req, res, next) {
+async function verificarSesion(req, res, next) {
+    res.set("Cache-Control", "no-store");
+    req.usuario = await obtenerUsuarioActivo(req.session?.usuario);
+    if (req.usuario) return next();
+    return res.redirect("/");
+}
 
-    if (
-        req.session &&
-        req.session.usuario &&
-        req.session.usuario.id
-    ) {
-        return next();
-    }
+function permitirRolesAPI(...roles) {
+    return async (req, res, next) => {
+        res.set("Cache-Control", "no-store");
+        req.usuario = await obtenerUsuarioActivo(req.session?.usuario);
+        if (!req.usuario) return res.status(401).json({ error: "Debes iniciar sesión." });
+        if (!roles.includes(req.usuario.rol)) {
+            return res.status(403).json({ error: "No tienes permiso para realizar esta acción." });
+        }
+        next();
+    };
+}
 
-    return res.status(401).json({
-        error: "Debes iniciar sesión para acceder a esta información."
-    });
+const soloMedico = permitirRolesAPI("medico");
+const lecturaClinica = permitirRolesAPI("medico", "paciente");
+
+function columnaPaciente(usuario) {
+    return usuario.rol === "medico" ? "usuario_id" : "cuenta_usuario_id";
 }
 
 
@@ -694,7 +703,7 @@ function verificarSesionAPI(req, res, next) {
 // OBTENER SEGMENTO ECG PARA WEBSOCKETS
 // ========================================
 
-async function obtenerSegmentoECG(idECG, usuarioId, inicioSolicitado) {
+async function obtenerSegmentoECG(idECG, usuario, inicioSolicitado) {
 
     const id = Number(idECG);
     const inicioPedido = Number(inicioSolicitado);
@@ -719,12 +728,12 @@ async function obtenerSegmentoECG(idECG, usuarioId, inicioSolicitado) {
         INNER JOIN pacientes AS p
             ON p.id = s.paciente_id
         WHERE s.id = ?
-        AND p.usuario_id = ?
+        AND p.${columnaPaciente(usuario)} = ?
         LIMIT 1
     `;
 
     const registros = await new Promise((resolve, reject) => {
-        conexion.query(sql, [id, usuarioId], (error, filas) => {
+        conexion.query(sql, [id, usuario.id], (error, filas) => {
             if (error) return reject(error);
             resolve(filas);
         });
@@ -931,15 +940,21 @@ async function obtenerSegmentoECG(idECG, usuarioId, inicioSolicitado) {
 // CONEXIONES WEBSOCKET PARA ECG
 // ========================================
 
-io.use((socket, next) => {
-
-    const usuario = socket.request.session?.usuario;
-
-    if (!usuario || !usuario.id) {
-        return next(new Error("No has iniciado sesión."));
+async function verificarLecturaSocket(socket) {
+    const sesion = socket.request.session;
+    if (!sesion?.usuario?.id) throw new Error("No has iniciado sesión.");
+    await new Promise((resolve, reject) => {
+        sesion.reload(error => error ? reject(new Error("La sesión ya no está activa.")) : resolve());
+    });
+    const usuario = await obtenerUsuarioActivo(socket.request.session.usuario);
+    if (!usuario || !["medico", "paciente"].includes(usuario.rol)) {
+        throw new Error("No tienes permiso para ver señales ECG.");
     }
+    return usuario;
+}
 
-    next();
+io.use((socket, next) => {
+    verificarLecturaSocket(socket).then(() => next(), () => next(new Error("Acceso a ECG no autorizado.")));
 });
 
 io.on("connection", (socket) => {
@@ -950,11 +965,11 @@ io.on("connection", (socket) => {
 
         try {
 
-            const usuarioId = socket.request.session.usuario.id;
+            const usuario = await verificarLecturaSocket(socket);
 
             const resultado = await obtenerSegmentoECG(
                 datos.id,
-                usuarioId,
+                usuario,
                 datos.inicio
             );
 
@@ -989,236 +1004,31 @@ io.on("connection", (socket) => {
 // PÁGINA PRINCIPAL - LOGIN
 // ========================================
 
-app.get("/", (req, res) => {
-
-    if (req.session.usuario) {
+app.get(["/", "/login.html"], async (req, res) => {
+    if (await obtenerUsuarioActivo(req.session?.usuario)) {
         return res.redirect("/plataforma");
     }
 
-    return res.sendFile(
-        path.join(__dirname, "public", "login.html")
-    );
+    return res.sendFile(path.join(__dirname, "public", "login.html"));
 });
 
-// ========================================
-// PROTEGER PÁGINAS HTML
-// ========================================
+app.get("/registro.html", (req, res) => {
+    res.redirect("/");
+});
 
+app.get("/contrasena", (_req, res) => {
+    res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+    res.sendFile(path.join(__dirname, "public", "contrasena.html"));
+});
+
+registrarRutasCuentas(app, conexion, permitirRolesAPI);
+
+const archivosPublicos = express.static(path.join(__dirname, "public"), { index: false });
 app.use((req, res, next) => {
-
-    const paginasProtegidas = [
-        "/index.html",
-        "/pacientes.html",
-        "/historial.html",
-        "/senales-ecg.html"
-    ];
-
-    if (
-        paginasProtegidas.includes(req.path) &&
-        !req.session.usuario
-    ) {
-        return res.redirect("/");
+    if (["/style.css", "/cuentas.css", "/avatar-predeterminado.svg", "/seleccionar-paciente.js"].includes(req.path)) {
+        return archivosPublicos(req, res, next);
     }
-
     next();
-});
-
-// ========================================
-// ARCHIVOS ESTÁTICOS
-// ========================================
-
-app.use(express.static(
-    path.join(__dirname, "public")
-));
-
-// ========================================
-// REGISTRAR USUARIO
-// ========================================
-
-app.post("/registro", async (req, res) => {
-
-    try {
-
-        const {
-            nombre,
-            correo,
-            password
-        } = req.body;
-
-        const rol = "Paciente";
-
-        if (
-            typeof nombre !== "string" ||
-            typeof correo !== "string" ||
-            typeof password !== "string" ||
-            !nombre.trim() ||
-            !correo.trim() ||
-            !password
-        ) {
-
-            return mostrarMensajeHTML(
-                res,
-                "Campos obligatorios",
-                "Completa todos los campos para crear tu cuenta."
-            );
-        }
-
-        if (nombre.trim().length > 120) {
-
-            return mostrarMensajeHTML(
-                res,
-                "Nombre demasiado largo",
-                "El nombre no debe superar los 120 caracteres."
-            );
-        }
-
-        if (password.length < 8) {
-
-            return mostrarMensajeHTML(
-                res,
-                "Contraseña no válida",
-                "La contraseña debe contener al menos 8 caracteres."
-            );
-        }
-
-        const correoNormalizado = correo.trim().toLowerCase();
-
-        const formatoCorreo =
-            /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (!formatoCorreo.test(correoNormalizado)) {
-
-            return mostrarMensajeHTML(
-                res,
-                "Correo no válido",
-                "Ingresa una dirección de correo electrónico válida."
-            );
-        }
-
-        const verificarSQL = `
-            SELECT id
-            FROM usuarios
-            WHERE correo = ?
-            LIMIT 1
-        `;
-
-        conexion.query(
-            verificarSQL,
-            [correoNormalizado],
-            async (error, resultados) => {
-
-                try {
-
-                    if (error) {
-
-                        console.error(
-                            "Error al verificar usuario:",
-                            error
-                        );
-
-                        return mostrarMensajeHTML(
-                            res,
-                            "Error de verificación",
-                            "No fue posible verificar tu correo."
-                        );
-                    }
-
-                    if (resultados.length > 0) {
-
-                        return mostrarMensajeHTML(
-                            res,
-                            "Correo ya registrado",
-                            "Ya existe una cuenta asociada a este correo."
-                        );
-                    }
-
-                    const hash = await bcrypt.hash(password, 10);
-
-                    const sql = `
-                        INSERT INTO usuarios
-                            (nombre, correo, password, rol)
-                        VALUES (?, ?, ?, ?)
-                    `;
-
-                    conexion.query(
-                        sql,
-                        [
-                            nombre.trim(),
-                            correoNormalizado,
-                            hash,
-                            rol
-                        ],
-                        (error, resultado) => {
-
-                            if (error) {
-
-                                console.error(
-                                    "Error MySQL al registrar:",
-                                    error
-                                );
-
-                                if (error.code === "ER_DUP_ENTRY") {
-
-                                    return mostrarMensajeHTML(
-                                        res,
-                                        "Correo ya registrado",
-                                        "Ya existe una cuenta con ese correo."
-                                    );
-                                }
-
-                                return mostrarMensajeHTML(
-                                    res,
-                                    "Error de registro",
-                                    "No fue posible crear tu cuenta."
-                                );
-                            }
-
-                            console.log(
-                                "Usuario registrado:",
-                                resultado.insertId
-                            );
-
-                            return mostrarMensajeHTML(
-                                res,
-                                "¡Registro exitoso!",
-                                "Tu cuenta se creó correctamente. Ahora puedes iniciar sesión.",
-                                "exito"
-                            );
-                        }
-                    );
-
-                } catch (error) {
-
-                    console.error(
-                        "Error durante el registro:",
-                        error
-                    );
-
-                    if (!res.headersSent) {
-
-                        return mostrarMensajeHTML(
-                            res,
-                            "Error del servidor",
-                            "Ocurrió un problema inesperado."
-                        );
-                    }
-                }
-            }
-        );
-
-    } catch (error) {
-
-        console.error("Error general en registro:", error);
-
-        if (!res.headersSent) {
-
-            return mostrarMensajeHTML(
-                res,
-                "Error del servidor",
-                "No fue posible procesar tu solicitud."
-            );
-        }
-    }
 });
 
 // ========================================
@@ -1250,7 +1060,7 @@ app.post("/login", async (req, res) => {
         const sql = `
             SELECT id, nombre, correo, password, rol
             FROM usuarios
-            WHERE correo = ?
+            WHERE correo = ? AND password <> '' AND (rol = 'paciente' OR invitacion_hash IS NULL)
             LIMIT 1
         `;
 
@@ -1318,9 +1128,7 @@ app.post("/login", async (req, res) => {
 
                         req.session.usuario = {
                             id: usuario.id,
-                            nombre: usuario.nombre,
-                            correo: usuario.correo,
-                            rol: usuario.rol
+                            credencial: huella(usuario.password).toString("hex")
                         };
 
                         console.log(
@@ -1386,37 +1194,26 @@ app.post("/login", async (req, res) => {
 // PLATAFORMA Y PÁGINAS PROTEGIDAS
 // ========================================
 
-app.get("/plataforma", verificarSesion, (req, res) => {
+function paginaAutorizada(archivo, ...roles) {
+    return (req, res) => {
+        if (!roles.includes(req.usuario.rol)) return res.redirect("/plataforma");
+        return res.sendFile(path.join(__dirname, "public", archivo));
+    };
+}
 
-    console.log(
-        "Usuario dentro de la plataforma:",
-        req.session.usuario
-    );
-
-    return res.sendFile(
-        path.join(__dirname, "public", "index.html")
-    );
+app.get(["/plataforma", "/index.html"], verificarSesion, (req, res) => {
+    if (req.usuario.rol === "paciente") return res.redirect("/mi-salud");
+    return paginaAutorizada("index.html", "medico", "admin")(req, res);
 });
 
-app.get("/pacientes", verificarSesion, (req, res) => {
+app.get("/mi-salud", verificarSesion, paginaAutorizada("mi-salud.html", "paciente"));
+app.get("/usuarios", verificarSesion, paginaAutorizada("usuarios.html", "admin"));
+app.get(["/pacientes", "/pacientes.html"], verificarSesion, paginaAutorizada("pacientes.html", "medico"));
+app.get(["/historial", "/historial.html"], verificarSesion, paginaAutorizada("historial.html", "medico", "paciente"));
+app.get(["/senales-ecg", "/senalecg.html", "/senales-ecg.html"], verificarSesion, paginaAutorizada("senalecg.html", "medico", "paciente"));
 
-    return res.sendFile(
-        path.join(__dirname, "public", "pacientes.html")
-    );
-});
-
-app.get("/historial", verificarSesion, (req, res) => {
-
-    return res.sendFile(
-        path.join(__dirname, "public", "historial.html")
-    );
-});
-
-app.get("/senales-ecg", verificarSesion, (req, res) => {
-
-    return res.sendFile(
-        path.join(__dirname, "public", "senalecg.html")
-    );
+app.get("/api/sesion", permitirRolesAPI("admin", "medico", "paciente"), (req, res) => {
+    res.json({ rol: req.usuario.rol });
 });
 
 // ========================================
@@ -1425,7 +1222,7 @@ app.get("/senales-ecg", verificarSesion, (req, res) => {
 
 app.get(
     "/api/pacientes",
-    verificarSesionAPI,
+    lecturaClinica,
     (req, res) => {
 
         const sql = `
@@ -1442,11 +1239,13 @@ app.get(
 
                 p.foto_perfil,
                 p.fecha_registro,
+                cuenta.id IS NOT NULL AS tiene_cuenta,
                 h.peso,
                 h.estatura
 
             FROM pacientes p
 
+            LEFT JOIN usuarios cuenta ON cuenta.id = p.cuenta_usuario_id
             LEFT JOIN historial_clinico h
                 ON h.paciente_id = p.id
                 AND h.id = (
@@ -1455,14 +1254,14 @@ app.get(
                     WHERE h2.paciente_id = p.id
                 )
 
-            WHERE p.usuario_id = ?
+            WHERE p.${columnaPaciente(req.usuario)} = ?
 
             ORDER BY p.nombre ASC
         `;
 
         conexion.query(
             sql,
-            [req.session.usuario.id],
+            [req.usuario.id],
             (error, resultados) => {
 
                 if (error) {
@@ -1489,7 +1288,7 @@ app.get(
 
 app.post(
     "/api/pacientes",
-    verificarSesionAPI,
+    soloMedico,
     subirArchivos.single("foto"),
     validarContenidoArchivo,
     (req, res) => {
@@ -1564,7 +1363,7 @@ app.post(
             ? req.file.filename
             : null;
 
-        const usuarioId = req.session.usuario.id;
+        const usuarioId = req.usuario.id;
 
         const sqlPaciente = `
             INSERT INTO pacientes
@@ -1695,7 +1494,7 @@ app.post(
 
 app.get(
     "/api/pacientes/:id",
-    verificarSesionAPI,
+    lecturaClinica,
     (req, res) => {
 
         const id = Number(req.params.id);
@@ -1725,12 +1524,12 @@ app.get(
             FROM pacientes
 
             WHERE id = ?
-            AND usuario_id = ?
+            AND ${columnaPaciente(req.usuario)} = ?
         `;
 
         conexion.query(
             sqlPaciente,
-            [id, req.session.usuario.id],
+            [id, req.usuario.id],
             (error, pacientes) => {
 
                 if (error) {
@@ -1813,6 +1612,7 @@ app.get(
 
                                 return res.json({
                                     paciente: pacientes[0],
+                                    puedeEditar: req.usuario.rol === "medico",
                                     historial: historial,
                                     senalesECG: senales,
                                     senales: senales
@@ -1832,7 +1632,7 @@ app.get(
 
 app.post(
     "/api/pacientes/:id/consultas",
-    verificarSesionAPI,
+    soloMedico,
     (req, res) => {
 
         const id = Number(req.params.id);
@@ -1888,7 +1688,7 @@ app.post(
                 estaturaNum,
                 observaciones.trim(),
                 id,
-                req.session.usuario.id
+                req.usuario.id
             ],
             (error, resultado) => {
 
@@ -1923,7 +1723,7 @@ app.post(
 app.post(
     "/api/pacientes/:id/ecg",
 
-    verificarSesionAPI,
+    soloMedico,
 
     (req, res, next) => {
         const id = Number(req.params.id);
@@ -1994,7 +1794,7 @@ app.post(
                req.ecgMetadata.frecuencia,
                req.ecgMetadata.canales,
                id,
-               req.session.usuario.id
+               req.usuario.id
             ],
             (error, resultado) => {
 
@@ -2031,7 +1831,7 @@ app.post(
 
 app.get(
     "/archivos/pacientes/:archivo",
-    verificarSesion,
+    lecturaClinica,
     (req, res) => {
 
         const archivo = req.params.archivo;
@@ -2049,14 +1849,14 @@ app.get(
             FROM pacientes p
 
             WHERE p.foto_perfil = ?
-            AND p.usuario_id = ?
+            AND p.${columnaPaciente(req.usuario)} = ?
 
             LIMIT 1
         `;
 
         conexion.query(
             sql,
-            [archivo, req.session.usuario.id],
+            [archivo, req.usuario.id],
             (error, resultados) => {
 
                 if (error) {
@@ -2100,7 +1900,7 @@ app.get(
 
 app.get(
     "/archivos/ecg/:archivo",
-    verificarSesion,
+    lecturaClinica,
     (req, res) => {
 
         const archivo = req.params.archivo;
@@ -2121,14 +1921,14 @@ app.get(
                 ON p.id = s.paciente_id
 
             WHERE s.archivo_ecg = ?
-            AND p.usuario_id = ?
+            AND p.${columnaPaciente(req.usuario)} = ?
 
             LIMIT 1
         `;
 
         conexion.query(
             sql,
-            [archivo, req.session.usuario.id],
+            [archivo, req.usuario.id],
             (error, resultados) => {
 
                 if (error) {
@@ -2174,7 +1974,7 @@ app.get(
 
 app.get(
     "/api/ecg/:id/archivo",
-    verificarSesionAPI,
+    lecturaClinica,
     (req, res) => {
 
         const idECG = Number(req.params.id);
@@ -2196,7 +1996,7 @@ app.get(
                 ON p.id = s.paciente_id
 
             WHERE s.id = ?
-            AND p.usuario_id = ?
+            AND p.${columnaPaciente(req.usuario)} = ?
 
             LIMIT 1
         `;
@@ -2205,7 +2005,7 @@ app.get(
             sql,
             [
                 idECG,
-                req.session.usuario.id
+                req.usuario.id
             ],
             (error, resultados) => {
 
@@ -2268,14 +2068,14 @@ app.get(
 
 app.get(
     "/api/ecg/:id/datos",
-    verificarSesionAPI,
+    lecturaClinica,
     async (req, res) => {
 
         try {
 
             const resultado = await obtenerSegmentoECG(
                 req.params.id,
-                req.session.usuario.id,
+                req.usuario,
                 req.query.inicio ?? 0
             );
 
@@ -2302,11 +2102,11 @@ app.get(
     (req, res) => {
 
         const nombre = escaparHTML(
-            req.session.usuario.nombre
+            req.usuario.nombre
         );
 
         const correo = escaparHTML(
-            req.session.usuario.correo
+            req.usuario.correo
         );
 
         return res.send(`
@@ -2446,7 +2246,7 @@ app.use((error, req, res, next) => {
 
 app.delete(
     "/api/ecg/:id",
-    verificarSesionAPI,
+    soloMedico,
     async (req, res) => {
 
         try {
@@ -2485,7 +2285,7 @@ app.delete(
                         sqlBuscar,
                         [
                             idECG,
-                            req.session.usuario.id
+                            req.usuario.id
                         ],
                         (error, resultados) => {
 
@@ -2528,7 +2328,7 @@ app.delete(
                         sqlEliminar,
                         [
                             idECG,
-                            req.session.usuario.id
+                            req.usuario.id
                         ],
                         (error, resultado) => {
 
@@ -2648,11 +2448,22 @@ if (Number(conteo[0].total) === 0) {
 // INICIAR SERVIDOR HTTP + WEBSOCKETS
 // ========================================
 
-servidor.listen(PORT, () => {
+async function iniciarServidor() {
+    await conexion.cuentas.query("SELECT invitacion_hash, invitacion_vence FROM usuarios LIMIT 0");
+    await conexion.cuentas.query("SELECT cuenta_usuario_id FROM pacientes LIMIT 0");
+    servidor.listen(PORT, () => {
+        console.log(`Servidor ejecutándose en http://localhost:${PORT}`);
+        console.log("WebSockets ECG habilitados.");
+    });
+}
 
-    console.log(
-        `Servidor ejecutándose en http://localhost:${PORT}`
-    );
-
-    console.log("WebSockets ECG habilitados.");
+iniciarServidor().catch(async error => {
+    if (error.code === "ER_BAD_FIELD_ERROR") {
+        console.error("Aplica primero la migración: node scripts/mysql-usuarios.js migrate");
+    } else {
+        console.error("No se pudo iniciar el servidor:", error.code || error.message);
+    }
+    process.exitCode = 1;
+    conexion.end();
+    await conexion.cuentas.end();
 });

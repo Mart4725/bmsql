@@ -132,7 +132,7 @@
 <body>
 <main>
 
-    <a href="/pacientes.html">← Volver a la lista de pacientes</a>
+    <a id="volver" href="/pacientes.html">← Volver a la lista de pacientes</a>
 
     <h1>Historial clínico</h1>
 
@@ -185,7 +185,7 @@
         </div>
     </section>
 
-    <section class="tarjeta">
+    <section class="tarjeta" id="agregarMedicion" hidden>
         <h2>Agregar una medición</h2>
 
         <form id="formMedicion">
@@ -229,7 +229,7 @@
     <section class="tarjeta">
         <h2>Señales electrocardiográficas (ECG)</h2>
 
-        <form id="formECG">
+        <form id="formECG" hidden>
             <label for="archivo_ecg">Seleccionar archivo ECG</label>
             <input id="archivo_ecg" name="archivo_ecg"
                    type="file" accept=".csv,.txt,.json" required>
@@ -298,6 +298,13 @@
         }
 
         const p = datos.paciente;
+        document.getElementById("agregarMedicion").hidden = !datos.puedeEditar;
+        document.getElementById("formECG").hidden = !datos.puedeEditar;
+        if (!datos.puedeEditar) {
+            const volver = document.getElementById("volver");
+            volver.href = "/mi-salud";
+            volver.textContent = "← Volver a Mi salud";
+        }
 
         document.getElementById("nombre").textContent = p.nombre;
         document.getElementById("edad").textContent = p.edad + " años";
@@ -374,7 +381,7 @@
 
                 const respuesta = await fetch(
                     "/api/pacientes/" +
-                    encodeURIComponent(pacienteId) + "/mediciones",
+                    encodeURIComponent(pacienteId) + "/consultas",
                     {
                         method: "POST",
                         headers: {

@@ -64,6 +64,7 @@
         .bienvenida {
             font-size: 18px;
             font-weight: bold;
+            color: inherit;
         }
 
         /* CONTENIDO PRINCIPAL */
@@ -108,6 +109,10 @@
             gap: 28px;
             width: 100%;
             margin: 0 auto;
+        }
+
+        .tarjeta-menu[hidden] {
+            display: none;
         }
 
         /* TARJETAS */
@@ -314,11 +319,7 @@
 
         </div>
 
-        <div class="bienvenida">
-            <i class="bi bi-person-circle"></i>
-            &nbsp; Bienvenido
-            <i class="bi bi-chevron-down"></i>
-        </div>
+        <a class="bienvenida" href="/logout">Cerrar sesión</a>
 
     </header>
 
@@ -344,11 +345,21 @@
 
         <section class="menu-principal">
 
+            <a href="/usuarios" class="tarjeta-menu" data-rol="admin" hidden>
+                <div>
+                    <div class="icono icono-pacientes">
+                        <i class="bi bi-people-fill" aria-hidden="true"></i>
+                    </div>
+                    <h2>Usuarios</h2>
+                    <p>Crea cuentas de médicos y administra los accesos.</p>
+                </div>
+                <div class="boton-entrar boton-pacientes">Entrar</div>
+            </a>
+
 
             <!-- OPCIÓN PACIENTES -->
 
-            <a href="/pacientes.html"
-               class="tarjeta-menu">
+            <a href="/pacientes.html" class="tarjeta-menu" data-rol="medico" hidden>
 
                 <div>
 
@@ -378,8 +389,7 @@
 
             <!-- OPCIÓN SEÑALES ECG -->
 
-            <a href="/senalecg.html"
-               class="tarjeta-menu">
+            <a href="/senalecg.html" class="tarjeta-menu" data-rol="medico" hidden>
 
                 <div>
 
@@ -409,8 +419,7 @@
 
             <!-- OPCIÓN HISTORIAL -->
 
-            <a href="/historial.html"
-               class="tarjeta-menu">
+            <a href="/historial.html" class="tarjeta-menu" data-rol="medico" hidden>
 
                 <div>
 
@@ -459,6 +468,18 @@
 
     </main>
 
+<script>
+    (async () => {
+        const respuesta = await fetch("/api/sesion");
+        if (respuesta.status === 401) return window.location.replace("/");
+        if (!respuesta.ok) throw new Error("No fue posible cargar el panel.");
+        const { rol } = await respuesta.json();
+        if (rol === "admin") document.querySelector("h1").textContent = "Panel de administración";
+        for (const tarjeta of document.querySelectorAll("[data-rol]")) tarjeta.hidden = tarjeta.dataset.rol !== rol;
+    })().catch(error => {
+        document.querySelector(".encabezado p").textContent = error.message;
+    });
+</script>
 </body>
 
 </html>

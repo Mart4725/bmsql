@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mi salud | e-Salud Cardiovascular</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/cuentas.css">
+</head>
+<body>
+<main>
+    <nav aria-label="Cuenta">
+        <a href="/perfil">Mi perfil</a>
+        <a href="/logout">Cerrar sesión</a>
+    </nav>
+    <h1>Mi salud</h1>
+    <p id="estado" role="status">Cargando tu expediente…</p>
+    <section class="tarjeta-cuenta" id="expediente" hidden>
+        <h2 id="paciente"></h2>
+        <div class="acciones-cuenta">
+            <a id="historial">Ver historial clínico</a>
+            <a id="ecg">Ver señales ECG</a>
+        </div>
+    </section>
+</main>
+<script>
+    const estado = document.getElementById("estado");
+    (async () => {
+        const respuesta = await fetch("/api/pacientes");
+        if (respuesta.status === 401) return window.location.replace("/");
+        if (!respuesta.ok) throw new Error("No fue posible cargar tu expediente.");
+        const [paciente] = await respuesta.json();
+        if (!paciente) {
+            estado.textContent = "Tu cuenta todavía no está vinculada a un expediente. Contacta a tu médico.";
+            return;
+        }
+        const id = encodeURIComponent(paciente.id);
+        document.getElementById("paciente").textContent = paciente.nombre;
+        document.getElementById("historial").href = "/historial?id=" + id;
+        document.getElementById("ecg").href = "/senales-ecg?id=" + id;
+        document.getElementById("expediente").hidden = false;
+        estado.hidden = true;
+    })().catch(error => { estado.textContent = error.message; });
+</script>
+</body>
+</html>
