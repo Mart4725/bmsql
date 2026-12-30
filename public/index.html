@@ -115,6 +115,11 @@
             display: none;
         }
 
+        .menu-principal.menu-admin {
+            grid-template-columns: minmax(0, 400px);
+            justify-content: center;
+        }
+
         /* TARJETAS */
 
         .tarjeta-menu {
@@ -474,7 +479,10 @@
         if (respuesta.status === 401) return window.location.replace("/");
         if (!respuesta.ok) throw new Error("No fue posible cargar el panel.");
         const { rol } = await respuesta.json();
-        if (rol === "admin") document.querySelector("h1").textContent = "Panel de administración";
+        if (rol === "admin") {
+            document.querySelector("h1").textContent = "Panel de administración";
+            document.querySelector(".menu-principal").classList.add("menu-admin");
+        }
         for (const tarjeta of document.querySelectorAll("[data-rol]")) tarjeta.hidden = tarjeta.dataset.rol !== rol;
     })().catch(error => {
         document.querySelector(".encabezado p").textContent = error.message;

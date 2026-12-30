@@ -192,6 +192,16 @@
             background: #dce8fa;
         }
 
+        .acciones-acceso {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .acciones-acceso > button {
+            width: auto;
+        }
+
         .acciones-paciente:hover {
             filter: brightness(.95);
             text-decoration: underline;
@@ -441,6 +451,26 @@
         return td;
     }
 
+    async function eliminarCuentaPaciente(paciente, boton) {
+        if (!window.confirm(`¿Eliminar el inicio de sesión de ${paciente.nombre}? Su expediente y sus archivos se conservarán.`)) return;
+        boton.disabled = true;
+        try {
+            const respuesta = await fetch(`/api/pacientes/${encodeURIComponent(paciente.id)}/cuenta`, {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: "{}"
+            });
+            const datos = await respuesta.json();
+            if (!respuesta.ok) throw new Error(datos.error);
+            await cargarPacientes();
+            mensajeLista.textContent ||= datos.mensaje;
+        } catch (error) {
+            mensajeLista.textContent = error.message;
+        } finally {
+            boton.disabled = false;
+        }
+    }
+
     // Crear un enlace a la página del paciente.
     function crearEnlacePaciente({
         id,
@@ -592,7 +622,9 @@
                 celdaECG.appendChild(enlaceECG);
                 fila.appendChild(celdaECG);
 
-                const acceso = fila.insertCell();
+                const acceso = document.createElement("div");
+                acceso.className = "acciones-acceso";
+                fila.insertCell().appendChild(acceso);
                 const crearAcceso = document.createElement("button");
                 const etiqueta = paciente.tiene_cuenta ? "Enlace de contraseña" : "Crear acceso";
                 crearAcceso.type = "button";
@@ -609,6 +641,15 @@
                     cuentaPaciente.showModal();
                 });
                 acceso.appendChild(crearAcceso);
+                if (paciente.tiene_cuenta) {
+                    const eliminarCuenta = document.createElement("button");
+                    eliminarCuenta.type = "button";
+                    eliminarCuenta.className = "acciones-paciente btn-eliminar-cuenta";
+                    eliminarCuenta.textContent = "Eliminar cuenta";
+                    eliminarCuenta.setAttribute("aria-label", "Eliminar cuenta de " + paciente.nombre);
+                    eliminarCuenta.addEventListener("click", () => eliminarCuentaPaciente(paciente, eliminarCuenta));
+                    acceso.appendChild(eliminarCuenta);
+                }
 
                 lista.appendChild(fila);
             });

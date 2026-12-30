@@ -37,7 +37,7 @@ Stop the Node app, leave MySQL running, and run these commands from the updated 
 node scripts/mysql-schema.js reset
 ```
 
-The `reset` command asks you to type the configured database name. It verifies the replacement schema, backs up the current database and `uploads/`, then drops and recreates the database with empty tables. This clears all existing accounts and clinical records. It leaves the upload files and local app configuration in place. Use `MYSQL_ADMIN_USER` and `MYSQL_ADMIN_PASSWORD` if the MySQL administrator account requires them. The backup path is printed before the database is replaced.
+The `reset` command lists the tables and views it found and asks you to type the configured database name. An older BMSQL database can have missing or extra tables. The reset verifies the replacement schema, backs up the entire current database and `uploads/`, then drops and recreates the database with empty app tables. This clears all existing accounts and clinical records, including any extra tables in that database. It leaves the upload files and local app configuration in place. Use `MYSQL_ADMIN_USER` and `MYSQL_ADMIN_PASSWORD` if the MySQL administrator account requires them. The backup path is printed before the database is replaced.
 
 After the reset succeeds, create the first administrator and then start the app:
 
@@ -55,3 +55,5 @@ npm start
 5. Start with `node server.js`. In **Usuarios**, an administrator can create doctor accounts with an initial password. In **Pacientes**, a doctor can generate a password link from an assigned patient's row. The first link creates the account with the email the doctor enters and links it to that record automatically. Later links let the patient change their password. Share the link privately using a server address the patient can reach. It expires after 24 hours, and generating a new link invalidates the previous one.
 
 The migration can be rerun. It preserves existing IDs, records, ownership, and upload filenames. Use the schema import command only for a fresh database.
+
+If the database was already set up before doctor account deletion was added, run `node scripts/mysql-usuarios.js migrate` to grant the app permission to transfer assigned patients when an administrator deletes a doctor. New imports already include this permission.

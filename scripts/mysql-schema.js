@@ -195,18 +195,26 @@ async function resetSchema() {
         if (server.serverId !== identity.serverId || server.locked !== 1) {
             throw new Error('The administrator must connect to the same MySQL server used by the app, with no setup operation in progress.');
         }
-        const [existing] = await connection.query('SHOW FULL TABLES');
-        if (existing.length !== tableNames.length || !existing.every(row => {
-            const [name, type] = Object.values(row);
-            return tableNames.includes(name) && type === 'BASE TABLE';
-        })) {
-            throw new Error('Expected exactly the four app tables in the target database. Review the schema before resetting.');
+        const [existing] = await connection.query(`
+            SELECT TABLE_NAME AS name, TABLE_TYPE AS type FROM INFORMATION_SCHEMA.TABLES
+            WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME
+        `);
+        const recognized = existing.filter(({ name, type }) =>
+            type === 'BASE TABLE' && tableNames.includes(name.toLowerCase())
+        );
+        const inventory = existing.map(({ name, type }) => `${JSON.stringify(name)} (${type})`).join(', ');
+        if (existing.length && !recognized.length) {
+            throw new Error(`No BMSQL app tables found in ${database}. Found: ${inventory}. Check DB_NAME before resetting.`);
+        }
+        console.log(`Existing tables and views in ${database}: ${inventory || '(none)'}`);
+        if (recognized.length !== tableNames.length || existing.length !== recognized.length) {
+            console.log('The existing schema differs from the current app schema. All existing database objects will be backed up before replacement.');
         }
 
         const prompt = createInterface({ input: process.stdin, output: process.stdout });
         try {
             const answer = await prompt.question(
-                `Stop Node before continuing. This deletes every account and record in ${database}. Type ${database} to confirm: `
+                `Stop Node before continuing. This replaces all of ${database}, including any extra tables. Type ${database} to confirm: `
             );
             if (answer !== database) throw new Error('Reset canceled.');
         } finally {
@@ -220,7 +228,7 @@ async function resetSchema() {
         } finally {
             await connection.query('DROP DATABASE ??', [verificationDatabase]);
         }
-        const backup = await respaldar(root, adminOptions);
+        const backup = await respaldar(root, adminOptions, { incluirRutinasYEventos: true });
 
         try {
             await connection.query('DROP DATABASE ??', [database]);

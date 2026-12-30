@@ -149,3 +149,12 @@ a:hover {
 .btn {
     border-radius: 8px;
 }
+
+button.btn-eliminar-cuenta {
+    background: #b42318;
+    color: white;
+}
+
+button.btn-eliminar-cuenta:hover {
+    background: #912018;
+}

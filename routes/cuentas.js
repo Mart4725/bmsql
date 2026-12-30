@@ -59,6 +59,7 @@ module.exports = function registrarRutasCuentas(app, conexion, permitirRolesAPI)
         const [usuarios] = await db.query(`
             SELECT u.id, u.nombre, u.correo, u.rol,
                 (u.password = '' OR (u.rol = 'medico' AND u.invitacion_hash IS NOT NULL)) AS pendiente,
+                EXISTS (SELECT 1 FROM pacientes asignado WHERE asignado.usuario_id = u.id) AS tiene_pacientes,
                 p.id AS paciente_id
             FROM usuarios u LEFT JOIN pacientes p ON p.cuenta_usuario_id = u.id
             ORDER BY u.nombre, u.id
@@ -118,6 +119,71 @@ module.exports = function registrarRutasCuentas(app, conexion, permitirRolesAPI)
         `, [id]);
         if (!resultado.affectedRows) return res.status(404).json({ error: "No se encontró la cuenta vinculada." });
         return res.json({ mensaje: "Se retiró el acceso de la cuenta al expediente." });
+    });
+
+    app.delete("/api/usuarios/:id", soloAdmin, aceptarJSON, async (req, res) => {
+        const id = Number(req.params.id);
+        const medicoId = Number(req.body.medico_id ?? 0);
+        if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(medicoId) || medicoId < 0 || medicoId === id) {
+            return res.status(400).json({ error: "Selecciona una cuenta y, si corresponde, otro médico." });
+        }
+
+        const cuenta = await db.getConnection();
+        try {
+            await cuenta.beginTransaction();
+            const [usuarios] = await cuenta.execute(`
+                SELECT id, rol, (password <> '' AND invitacion_hash IS NULL) AS activo
+                FROM usuarios WHERE id IN (?, ?) ORDER BY id FOR UPDATE
+            `, [id, medicoId]);
+            const usuario = usuarios.find(fila => fila.id === id);
+            if (!usuario || usuario.rol === "admin") {
+                await cuenta.rollback();
+                return res.status(404).json({ error: "La cuenta de paciente o médico no existe." });
+            }
+
+            const [[{ asignados }]] = await cuenta.execute(
+                "SELECT EXISTS (SELECT 1 FROM pacientes WHERE usuario_id = ?) AS asignados", [id]
+            );
+            if (asignados) {
+                const receptor = usuarios.find(fila => fila.id === medicoId && fila.rol === "medico" && fila.activo);
+                if (!receptor) {
+                    await cuenta.rollback();
+                    return res.status(409).json({ error: "Elige otro médico activo para conservar los pacientes asignados." });
+                }
+                await cuenta.execute("UPDATE pacientes SET usuario_id = ? WHERE usuario_id = ?", [medicoId, id]);
+            }
+
+            await cuenta.execute("DELETE FROM usuarios WHERE id = ?", [id]);
+            await cuenta.commit();
+            return res.json({ mensaje: "Cuenta eliminada. Los expedientes se conservaron." });
+        } catch (error) {
+            await cuenta.rollback();
+            throw error;
+        } finally {
+            cuenta.release();
+        }
+    });
+
+    app.delete("/api/pacientes/:id/cuenta", soloMedico, aceptarJSON, async (req, res) => {
+        const id = Number(req.params.id);
+        if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "Paciente no válido." });
+
+        try {
+            const [resultado] = await db.execute(`
+                DELETE FROM usuarios WHERE rol = 'paciente' AND id = (
+                    SELECT cuenta_usuario_id FROM pacientes WHERE id = ? AND usuario_id = ?
+                )
+            `, [id, req.usuario.id]);
+            if (!resultado.affectedRows) {
+                return res.status(404).json({ error: "No se encontró una cuenta de paciente asignada a este médico." });
+            }
+            return res.json({ mensaje: "Cuenta eliminada. El expediente se conservó." });
+        } catch (error) {
+            if (error.code === "ER_ROW_IS_REFERENCED_2") {
+                return res.status(409).json({ error: "Esta cuenta tiene pacientes asignados. Pide a un administrador que la elimine." });
+            }
+            throw error;
+        }
     });
 
     app.post("/api/pacientes/:id/cuenta", soloMedico, aceptarJSON, async (req, res) => {

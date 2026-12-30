@@ -25,7 +25,7 @@ async function encontrarMysqldump() {
     return "mysqldump";
 }
 
-module.exports = async function respaldar(raiz, opciones) {
+module.exports = async function respaldar(raiz, opciones, { incluirRutinasYEventos = false } = {}) {
     const destino = path.resolve(process.env.BMSQL_BACKUP_DIR || path.join(os.homedir(), "bmsql-backups"));
     const dentroDelRepo = directorio => {
         const relativo = path.relative(raiz, directorio);
@@ -52,6 +52,7 @@ module.exports = async function respaldar(raiz, opciones) {
                 `--defaults-file=${configuracion}`, "--protocol=TCP",
                 `--host=${opciones.host}`, `--port=${opciones.port}`, `--user=${opciones.user}`,
                 "--single-transaction", "--quick", "--no-tablespaces", "--set-gtid-purged=OFF",
+                ...(incluirRutinasYEventos ? ["--routines", "--events"] : []),
                 `--result-file=${salida}`, "--databases", "--", opciones.database
             ], { env: { ...process.env, MYSQL_TEST_LOGIN_FILE: path.join(temporal, "login.cnf") } });
             if (!(await fs.stat(salida)).size) throw new Error("El respaldo SQL está vacío.");

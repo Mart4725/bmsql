@@ -14,7 +14,7 @@
         <a href="/logout">Cerrar sesión</a>
     </nav>
     <h1>Usuarios</h1>
-    <section class="tarjeta-cuenta">
+    <section class="tarjeta-cuenta" id="altaMedico">
         <h2>Crear cuenta de médico</h2>
         <form id="crearMedico">
             <label>Nombre <input name="nombre" maxlength="100" required></label>
@@ -33,11 +33,31 @@
             </table>
         </div>
     </section>
+    <dialog class="tarjeta-cuenta" id="eliminarCuenta" aria-labelledby="tituloEliminarCuenta">
+        <h2 id="tituloEliminarCuenta">Eliminar cuenta</h2>
+        <p id="detalleEliminar"></p>
+        <form id="formEliminar">
+            <label id="elegirMedico" hidden>Médico que recibirá los expedientes
+                <select name="medico_id" id="medicoReceptor" disabled required></select>
+            </label>
+            <div class="acciones-cuenta">
+                <button type="button" id="cancelarEliminar">Cancelar</button>
+                <button type="submit" id="confirmarEliminar" class="btn-eliminar-cuenta">Eliminar cuenta</button>
+            </div>
+        </form>
+        <p id="errorEliminar" role="status" aria-live="polite"></p>
+    </dialog>
 </main>
 <script>
     const estado = document.getElementById("estado");
     const tabla = document.getElementById("cuentas");
     const formulario = document.getElementById("crearMedico");
+    const dialogoEliminar = document.getElementById("eliminarCuenta");
+    const formEliminar = document.getElementById("formEliminar");
+    const medicoReceptor = document.getElementById("medicoReceptor");
+    const confirmarEliminar = document.getElementById("confirmarEliminar");
+    const cancelarEliminar = document.getElementById("cancelarEliminar");
+    const errorEliminar = document.getElementById("errorEliminar");
     const roles = { admin: "Administrador", medico: "Médico", paciente: "Paciente" };
 
     async function pedir(ruta, opciones) {
@@ -57,17 +77,18 @@
         await cargarCuentas();
     }
 
-    function crearAccion(celda, texto, ejecutar) {
+    function crearAccion(grupo, texto, ejecutar, clase = "") {
         const boton = document.createElement("button");
         boton.type = "button";
         boton.textContent = texto;
+        boton.className = clase;
         boton.addEventListener("click", async () => {
             boton.disabled = true;
             try { await ejecutar(); }
             catch (error) { estado.textContent = error.message; }
             finally { boton.disabled = false; }
         });
-        celda.appendChild(boton);
+        grupo.appendChild(boton);
     }
 
     async function cargarCuentas() {
@@ -78,8 +99,11 @@
             for (const valor of [cuenta.nombre, cuenta.correo, roles[cuenta.rol], cuenta.paciente_id ?? "—", cuenta.pendiente ? "Sin configurar" : "Activa"]) {
                 fila.insertCell().textContent = valor;
             }
-            const acciones = fila.insertCell();
-            if (!cuenta.pendiente && cuenta.rol !== "admin" && !cuenta.paciente_id) {
+            const celda = fila.insertCell();
+            const acciones = document.createElement("div");
+            acciones.className = "acciones-cuenta";
+            celda.appendChild(acciones);
+            if (!cuenta.pendiente && cuenta.rol !== "admin" && !cuenta.paciente_id && !cuenta.tiene_pacientes) {
                 const rol = cuenta.rol === "medico" ? "paciente" : "medico";
                 crearAccion(acciones, "Cambiar a " + roles[rol], () => guardar(`/api/usuarios/${cuenta.id}/rol`, { rol }, "PATCH"));
             }
@@ -90,8 +114,55 @@
                     }
                 });
             }
+            if (cuenta.rol !== "admin") {
+                crearAccion(acciones, "Eliminar cuenta", () => abrirEliminar(cuenta, cuentas), "btn-eliminar-cuenta");
+            }
         }
     }
+
+    function abrirEliminar(cuenta, cuentas) {
+        dialogoEliminar.dataset.id = cuenta.id;
+        document.getElementById("detalleEliminar").textContent =
+            `Se eliminará el inicio de sesión de ${cuenta.nombre} (${cuenta.correo}). Los expedientes se conservarán.`;
+        const reasignar = Boolean(cuenta.tiene_pacientes);
+        document.getElementById("elegirMedico").hidden = !reasignar;
+        medicoReceptor.disabled = !reasignar;
+        medicoReceptor.replaceChildren(new Option("Selecciona otro médico", ""));
+        if (reasignar) {
+            for (const medico of cuentas.filter(u => u.id !== cuenta.id && u.rol === "medico" && !u.pendiente)) {
+                medicoReceptor.add(new Option(`${medico.nombre} (${medico.correo})`, medico.id));
+            }
+        }
+        confirmarEliminar.disabled = reasignar && medicoReceptor.options.length === 1;
+        errorEliminar.textContent = confirmarEliminar.disabled ? "Crea otra cuenta de médico activa para conservar los expedientes asignados." : "";
+        dialogoEliminar.showModal();
+    }
+
+    cancelarEliminar.addEventListener("click", () => dialogoEliminar.close());
+    dialogoEliminar.addEventListener("cancel", evento => {
+        if (cancelarEliminar.disabled) evento.preventDefault();
+    });
+
+    formEliminar.addEventListener("submit", async evento => {
+        evento.preventDefault();
+        confirmarEliminar.disabled = true;
+        cancelarEliminar.disabled = true;
+        try {
+            const datos = await pedir(`/api/usuarios/${dialogoEliminar.dataset.id}`, {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(Object.fromEntries(new FormData(formEliminar)))
+            });
+            dialogoEliminar.close();
+            estado.textContent = datos.mensaje;
+            await cargarCuentas();
+        } catch (error) {
+            (dialogoEliminar.open ? errorEliminar : estado).textContent = error.message;
+        } finally {
+            confirmarEliminar.disabled = false;
+            cancelarEliminar.disabled = false;
+        }
+    });
 
     formulario.addEventListener("submit", async evento => {
         evento.preventDefault();

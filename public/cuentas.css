@@ -80,3 +80,52 @@ h1, h2 {
     flex-wrap: wrap;
     gap: 12px;
 }
+
+.tabla-cuentas .acciones-cuenta {
+    gap: 8px;
+}
+
+.tabla-cuentas .acciones-cuenta button {
+    box-sizing: border-box;
+    min-height: 36px;
+    margin: 0;
+    padding: 6px 10px;
+    border: 1px solid #cbd8e9;
+    background: white;
+    color: #174a7e;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.tabla-cuentas .acciones-cuenta button:hover {
+    background: #edf4ff;
+}
+
+.tabla-cuentas .acciones-cuenta .btn-eliminar-cuenta {
+    border-color: #edcec9;
+    color: #9b241c;
+}
+
+.tabla-cuentas .acciones-cuenta .btn-eliminar-cuenta:hover {
+    background: #fff2f0;
+}
+
+#altaMedico {
+    max-width: 620px;
+    margin-inline: auto;
+}
+
+#eliminarCuenta {
+    box-sizing: border-box;
+    width: min(520px, calc(100% - 28px));
+    max-height: calc(100dvh - 28px);
+    padding: 24px;
+    margin: auto;
+    color: inherit;
+}
+
+#eliminarCuenta::backdrop {
+    background: rgb(38 52 69 / 55%);
+}
