@@ -75,4 +75,5 @@ module.exports = async function respaldar(raiz, opciones) {
         throw error;
     }
     console.log(`Respaldo local creado en ${carpeta}`);
+    return carpeta;
 };

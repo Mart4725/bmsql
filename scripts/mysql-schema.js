@@ -1,9 +1,11 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
+const { createInterface } = require('node:readline/promises');
 const dotenv = require('dotenv');
 const mysql = require('mysql2/promise');
 const { aplicarEsquemaUsuarios, concederPermisosUsuarios } = require('../lib/esquema-usuarios');
+const respaldar = require('./mysql-respaldo');
 
 const root = path.resolve(__dirname, '..');
 const snapshotPath = path.join(root, 'database', 'schema.json');
@@ -58,7 +60,7 @@ async function exportSchema() {
     console.log('Exported database/schema.json with four table definitions and no table rows.');
 }
 
-async function importSchema() {
+async function readSnapshot() {
     const snapshot = JSON.parse(await fs.readFile(snapshotPath, 'utf8'));
     const { database, characterSet, collation, tables } = snapshot;
     const identifier = /^[A-Za-z0-9_]{1,64}$/;
@@ -70,6 +72,30 @@ async function importSchema() {
     )) {
         throw new Error('database/schema.json is not a supported schema export.');
     }
+    return snapshot;
+}
+
+async function createDatabase(connection, database, { characterSet, collation }) {
+    await connection.query('CREATE DATABASE ?? CHARACTER SET ?? COLLATE ??', [database, characterSet, collation]);
+}
+
+async function populateSchema(connection, database, tables) {
+    await connection.query('USE ??', [database]);
+    for (const table of tables) await connection.query(table.sql);
+    await aplicarEsquemaUsuarios(connection);
+}
+
+async function grantAppPermissions(connection, database, user, host) {
+    if (user === 'root') return;
+    const account = `${mysql.escape(user)}@${mysql.escape(host)}`;
+    await connection.query(`GRANT SELECT, INSERT, DELETE ON ??.* TO ${account}`, [database]);
+    await connection.query(`GRANT ALTER, CREATE ON ??.senales_ecg TO ${account}`, [database]);
+    await concederPermisosUsuarios(connection, database, user, host);
+}
+
+async function importSchema() {
+    const snapshot = await readSnapshot();
+    const { database, tables } = snapshot;
 
     try {
         await fs.lstat(localEnv);
@@ -91,17 +117,13 @@ async function importSchema() {
     let createdDatabase = false;
     let createdUser = false;
     try {
-        await connection.query('CREATE DATABASE ?? CHARACTER SET ?? COLLATE ??', [database, characterSet, collation]);
+        await createDatabase(connection, database, snapshot);
         createdDatabase = true;
-        await connection.query('USE ??', [database]);
-        for (const table of tables) await connection.query(table.sql);
-        await aplicarEsquemaUsuarios(connection);
+        await populateSchema(connection, database, tables);
 
         await connection.query(`CREATE USER ${account} IDENTIFIED BY ?`, [password]);
         createdUser = true;
-        await connection.query(`GRANT SELECT, INSERT, DELETE ON ??.* TO ${account}`, [database]);
-        await connection.query(`GRANT ALTER, CREATE ON ??.senales_ecg TO ${account}`, [database]);
-        await concederPermisosUsuarios(connection, database, appUser, '127.0.0.1');
+        await grantAppPermissions(connection, database, appUser, '127.0.0.1');
 
         await fs.writeFile(localEnv, [
             'DB_HOST=127.0.0.1',
@@ -126,12 +148,101 @@ async function importSchema() {
     console.log('Create your first admin with: node scripts/mysql-usuarios.js crear-admin "admin@example.test" "Admin Name"');
 }
 
+async function resetSchema() {
+    if (!process.stdin.isTTY) throw new Error('Reset requires an interactive terminal.');
+    const snapshot = await readSnapshot();
+    const { database, tables } = snapshot;
+    dotenv.config({ path: [localEnv, path.join(root, '.env')], quiet: true });
+    const loopback = ['localhost', '127.0.0.1', '::1'];
+    const host = process.env.DB_HOST || '127.0.0.1';
+    const adminHost = process.env.MYSQL_ADMIN_HOST || host;
+    if (process.env.DB_NAME !== database || !process.env.DB_USER ||
+        !loopback.includes(host) || !loopback.includes(adminHost) ||
+        ['mysql', 'sys', 'information_schema', 'performance_schema'].includes(database.toLowerCase())) {
+        throw new Error('Reset requires a local app database matching database/schema.json.');
+    }
+
+    const appOptions = {
+        host, database, port: Number(process.env.DB_PORT || 3306),
+        user: process.env.DB_USER, password: process.env.DB_PASSWORD,
+        connectTimeout: 5000
+    };
+    const adminUser = process.env.MYSQL_ADMIN_USER || 'root';
+    const adminOptions = {
+        host: adminHost, database, port: Number(process.env.MYSQL_ADMIN_PORT || appOptions.port),
+        user: adminUser, password: process.env.MYSQL_ADMIN_PASSWORD ??
+            (adminUser === appOptions.user ? appOptions.password : undefined),
+        connectTimeout: 5000
+    };
+
+    const app = await mysql.createConnection(appOptions);
+    let identity;
+    try {
+        [[identity]] = await app.query('SELECT CURRENT_USER() AS account, @@server_uuid AS serverId');
+    } finally {
+        await app.end();
+    }
+    const accountSeparator = identity.account.lastIndexOf('@');
+    const appAccount = identity.account.slice(0, accountSeparator);
+    const appAccountHost = identity.account.slice(accountSeparator + 1);
+    if (appAccount !== appOptions.user || !appAccountHost) {
+        throw new Error('Could not identify the MySQL account used by the app.');
+    }
+
+    const connection = await mysql.createConnection(adminOptions);
+    try {
+        const [[server]] = await connection.query("SELECT @@server_uuid AS serverId, GET_LOCK(SHA2(CONCAT(DATABASE(), ':usuarios'), 256), 10) AS locked");
+        if (server.serverId !== identity.serverId || server.locked !== 1) {
+            throw new Error('The administrator must connect to the same MySQL server used by the app, with no setup operation in progress.');
+        }
+        const [existing] = await connection.query('SHOW FULL TABLES');
+        if (existing.length !== tableNames.length || !existing.every(row => {
+            const [name, type] = Object.values(row);
+            return tableNames.includes(name) && type === 'BASE TABLE';
+        })) {
+            throw new Error('Expected exactly the four app tables in the target database. Review the schema before resetting.');
+        }
+
+        const prompt = createInterface({ input: process.stdin, output: process.stdout });
+        try {
+            const answer = await prompt.question(
+                `Stop Node before continuing. This deletes every account and record in ${database}. Type ${database} to confirm: `
+            );
+            if (answer !== database) throw new Error('Reset canceled.');
+        } finally {
+            prompt.close();
+        }
+
+        const verificationDatabase = `bmsql_reset_check_${randomBytes(8).toString('hex')}`;
+        await createDatabase(connection, verificationDatabase, snapshot);
+        try {
+            await populateSchema(connection, verificationDatabase, tables);
+        } finally {
+            await connection.query('DROP DATABASE ??', [verificationDatabase]);
+        }
+        const backup = await respaldar(root, adminOptions);
+
+        try {
+            await connection.query('DROP DATABASE ??', [database]);
+            await createDatabase(connection, database, snapshot);
+            await populateSchema(connection, database, tables);
+            await grantAppPermissions(connection, database, appAccount, appAccountHost);
+        } catch (error) {
+            throw new Error(`Could not finish the reset (${error.code || error.message}). The SQL backup and uploads are in ${backup}.`);
+        }
+    } finally {
+        await connection.end();
+    }
+    console.log(`Recreated ${database} with empty tables. Create the first admin before signing in.`);
+}
+
 const action = process.argv[2];
-if (action !== 'export' && action !== 'import') {
-    console.error('Usage: node scripts/mysql-schema.js export|import');
+const actions = new Map([['export', exportSchema], ['import', importSchema], ['reset', resetSchema]]);
+if (!actions.has(action)) {
+    console.error('Usage: node scripts/mysql-schema.js export|import|reset');
     process.exitCode = 1;
 } else {
-    (action === 'export' ? exportSchema() : importSchema()).catch(error => {
+    actions.get(action)().catch(error => {
         console.error(`MySQL schema ${action} failed: ${error.code || error.message}`);
         process.exitCode = 1;
     });

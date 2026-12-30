@@ -29,6 +29,23 @@ The import creates the database with the current schema, creates a local `bmsql_
 
 Use Node.js 22 and install the repository's npm dependencies if this is a fresh checkout. The app reads the generated `.env.local` before `.env`. Patient rows and files remain on the original computer.
 
+## Reset a local test database
+
+Stop the Node app, leave MySQL running, and run these commands from the updated repository:
+
+```sh
+node scripts/mysql-schema.js reset
+```
+
+The `reset` command asks you to type the configured database name. It verifies the replacement schema, backs up the current database and `uploads/`, then drops and recreates the database with empty tables. This clears all existing accounts and clinical records. It leaves the upload files and local app configuration in place. Use `MYSQL_ADMIN_USER` and `MYSQL_ADMIN_PASSWORD` if the MySQL administrator account requires them. The backup path is printed before the database is replaced.
+
+After the reset succeeds, create the first administrator and then start the app:
+
+```sh
+node scripts/mysql-usuarios.js crear-admin admin@example.test "Nombre de administrador"
+npm start
+```
+
 ## Upgrade an existing database
 
 1. Stop the Node app and leave MySQL running. From the updated repository, run `node scripts/mysql-usuarios.js upgrade`. It backs up the MySQL database and the `uploads/` directory together, then applies the migration. On a machine where you have verified the doctor's existing login, you can also use `node scripts/mysql-usuarios.js upgrade staff@example.test` to assign that account the doctor role in the same run.
